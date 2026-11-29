@@ -8,10 +8,12 @@ import type {
   CmsInvestment,
   CmsLead,
   CmsOutreach,
+  CmsOverhead,
   CmsPayout,
   CmsProject,
   CmsStore,
   CmsTeamMember,
+  ProjectReceipt,
   ProjectStatus,
   PublicTeamMember,
 } from "@/lib/cms-types";
@@ -88,6 +90,8 @@ function normalizeStore(store: CmsStore): { store: CmsStore; changed: boolean } 
   if (!Array.isArray(store.investments)) changed = true;
   const outreach = Array.isArray(store.outreach) ? store.outreach : [];
   if (!Array.isArray(store.outreach)) changed = true;
+  const overhead = Array.isArray(store.overhead) ? store.overhead : [];
+  if (!Array.isArray(store.overhead)) changed = true;
 
   const projects = store.projects.map((project) => {
     const tasks = Array.isArray(project.tasks) ? project.tasks : [];
@@ -122,7 +126,7 @@ function normalizeStore(store: CmsStore): { store: CmsStore; changed: boolean } 
   });
 
   return {
-    store: { ...store, leads, payouts, investments, outreach, projects },
+    store: { ...store, leads, payouts, investments, outreach, overhead, projects },
     changed,
   };
 }
@@ -312,6 +316,8 @@ export function withoutCommercial<T extends CmsProject>(project: T): T {
     quotation: "",
     finalizedValue: undefined,
     dealValue: undefined,
+    monthlyValue: undefined,
+    valueCurrency: undefined,
     phases: [],
     receipts: [],
     shares: [],
@@ -395,6 +401,72 @@ export async function addPayout(input: Omit<CmsPayout, "id">) {
 export async function deletePayout(id: string) {
   const store = await getCmsStore();
   store.payouts = (store.payouts ?? []).filter((item) => item.id !== id);
+  await saveCmsStore(store);
+}
+
+export async function saveTreasury(settings: CmsStore["treasury"]) {
+  const store = await getCmsStore();
+  store.treasury = settings;
+  await saveCmsStore(store);
+  return settings;
+}
+
+export async function addOverhead(input: Omit<CmsOverhead, "id">) {
+  const store = await getCmsStore();
+  const item: CmsOverhead = { ...input, id: `oh_${Date.now().toString(36)}` };
+  store.overhead = [item, ...(store.overhead ?? [])];
+  await saveCmsStore(store);
+  return item;
+}
+
+export async function deleteOverhead(id: string) {
+  const store = await getCmsStore();
+  store.overhead = (store.overhead ?? []).filter((item) => item.id !== id);
+  await saveCmsStore(store);
+}
+
+export async function setMemberDefaultShare(memberId: string, percent: number) {
+  const store = await getCmsStore();
+  const member = store.team.find((item) => item.id === memberId);
+  if (!member) return null;
+  member.defaultShare = percent;
+  member.updatedAt = new Date().toISOString();
+  await saveCmsStore(store);
+  return member;
+}
+
+export async function updateProjectBooks(
+  projectId: string,
+  patch: Partial<Pick<CmsProject, "company" | "billing" | "valueCurrency" | "finalizedValue" | "monthlyValue" | "completion">>,
+) {
+  const store = await getCmsStore();
+  const project = store.projects.find((item) => item.id === projectId);
+  if (!project) return null;
+  Object.assign(project, patch, { dealValue: patch.finalizedValue ?? project.finalizedValue, updatedAt: new Date().toISOString() });
+  await saveCmsStore(store);
+  return project;
+}
+
+export async function addProjectReceipt(
+  projectId: string,
+  input: Omit<ProjectReceipt, "id">,
+) {
+  const store = await getCmsStore();
+  const project = store.projects.find((item) => item.id === projectId);
+  if (!project) return null;
+  const receipt: ProjectReceipt = { ...input, id: `rcpt_${Date.now().toString(36)}` };
+  project.receipts = [receipt, ...(project.receipts ?? [])];
+  project.updatedAt = new Date().toISOString();
+  await saveCmsStore(store);
+  return receipt;
+}
+
+export async function deleteProjectReceipt(projectId: string, receiptId: string) {
+  const store = await getCmsStore();
+  const project = store.projects.find((item) => item.id === projectId);
+  if (!project) return;
+  project.receipts = (project.receipts ?? []).filter((item) => item.id !== receiptId);
+  project.updatedAt = new Date().toISOString();
   await saveCmsStore(store);
 }
 

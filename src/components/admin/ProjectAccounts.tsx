@@ -126,7 +126,11 @@ export default function ProjectAccounts({
         <ul className="space-y-2 mb-3">
           {(editing.receipts ?? []).map((receipt) => (
             <li key={receipt.id} className="flex flex-wrap items-center gap-2 text-sm">
-              <span className="font-medium text-slate-800">{money(receipt.amount)}</span>
+              <span className="font-medium text-slate-800">
+                {receipt.currency && receipt.currency !== "USD"
+                  ? `${receipt.amount} ${receipt.currency}`
+                  : money(receipt.amount)}
+              </span>
               <span className="text-slate-500">{receipt.date}</span>
               {receipt.note ? <span className="text-slate-500">{receipt.note}</span> : null}
               <button

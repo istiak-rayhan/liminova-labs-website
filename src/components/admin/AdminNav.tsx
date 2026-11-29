@@ -23,7 +23,7 @@ const links: { href: string; label: string; icon: typeof LayoutDashboard; area: 
   { href: "/admin/leads", label: "Leads", icon: Inbox, area: "leads" },
   { href: "/admin/outreach", label: "Cold outreach", icon: Send, area: "outreach" },
   { href: "/admin/projects", label: "Projects", icon: FolderKanban, area: "projects" },
-  { href: "/admin/business", label: "Business", icon: Wallet, area: "business" },
+  { href: "/admin/business", label: "Treasury", icon: Wallet, area: "business" },
   { href: "/admin/reports", label: "Reports", icon: BarChart3, area: "reports" },
   { href: "/admin/team", label: "People", icon: Users, area: "team" },
   { href: "/admin/search", label: "Search listing", icon: Search, area: "search" },

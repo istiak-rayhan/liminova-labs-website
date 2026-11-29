@@ -1,0 +1,673 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import type {
+  CmsInvestment,
+  CmsOverhead,
+  CmsPayout,
+  CmsProject,
+  MoneyCurrency,
+  OverheadCategory,
+  PublicTeamMember,
+  TreasurySettings,
+} from "@/lib/cms-types";
+import { memberDueBdt, projectBooks, taka, toBdt, treasuryPicture } from "@/lib/finance";
+import BarList from "@/components/admin/BarList";
+
+const currencies: MoneyCurrency[] = ["BDT", "USD", "EUR"];
+const methods = ["Bank", "Wise", "Payoneer", "bKash", "Cash", "Other"];
+const categories: OverheadCategory[] = ["Software", "Hosting", "Workspace", "Marketing", "Other"];
+const tabs = ["Snapshot", "Projects", "Collections", "Payouts", "Costs", "Rules"] as const;
+
+type Tab = (typeof tabs)[number];
+
+export default function TreasuryDesk({
+  initialProjects,
+  initialTeam,
+  initialOverhead,
+  initialInvestments,
+  initialPayouts,
+  initialSettings,
+}: {
+  initialProjects: CmsProject[];
+  initialTeam: PublicTeamMember[];
+  initialOverhead: CmsOverhead[];
+  initialInvestments: CmsInvestment[];
+  initialPayouts: CmsPayout[];
+  initialSettings: TreasurySettings;
+}) {
+  const router = useRouter();
+  const [tab, setTab] = useState<Tab>("Snapshot");
+  const [projects, setProjects] = useState(initialProjects);
+  const [team, setTeam] = useState(initialTeam);
+  const [overhead, setOverhead] = useState(initialOverhead);
+  const [investments, setInvestments] = useState(initialInvestments);
+  const [payouts, setPayouts] = useState(initialPayouts);
+  const [settings, setSettings] = useState(initialSettings);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [projectId, setProjectId] = useState(initialProjects[0]?.id ?? "");
+
+  const picture = useMemo(
+    () => treasuryPicture({ projects, payouts, investments, overhead, treasury: settings }),
+    [projects, payouts, investments, overhead, settings],
+  );
+  const selected = projects.find((project) => project.id === projectId) ?? projects[0];
+
+  async function send(body: Record<string, unknown>) {
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch("/api/cms/ledger", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const payload = (await response.json().catch(() => ({}))) as {
+        error?: string;
+        projects?: CmsProject[];
+        team?: PublicTeamMember[];
+        overhead?: CmsOverhead[];
+        investments?: CmsInvestment[];
+        payouts?: CmsPayout[];
+        treasury?: TreasurySettings;
+      };
+      if (!response.ok) {
+        setError(payload.error ?? "Could not save.");
+        return false;
+      }
+      if (payload.projects) setProjects(payload.projects);
+      if (payload.team) setTeam(payload.team);
+      if (payload.overhead) setOverhead(payload.overhead);
+      if (payload.investments) setInvestments(payload.investments);
+      if (payload.payouts) setPayouts(payload.payouts);
+      if (payload.treasury) setSettings(payload.treasury);
+      router.refresh();
+      return true;
+    } catch {
+      setError("Network error. Try again.");
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const provisionTotal =
+    picture.rates.taxPercent +
+    picture.rates.marketingPercent +
+    picture.rates.founderPercent +
+    picture.rates.reservePercent;
+
+  return (
+    <div className="space-y-5">
+      <div className="flex gap-2 overflow-x-auto">
+        {tabs.map((item) => (
+          <button
+            key={item}
+            type="button"
+            onClick={() => setTab(item)}
+            className={`shrink-0 rounded-full px-4 py-2 text-sm font-semibold ${
+              tab === item ? "bg-emerald-500 text-white" : "bg-white text-slate-700 ring-1 ring-slate-200"
+            }`}
+          >
+            {item}
+          </button>
+        ))}
+      </div>
+      {error ? <p className="text-sm text-rose-600">{error}</p> : null}
+
+      {tab === "Snapshot" ? (
+        <div className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <Card label="Collected this month" value={taka(picture.gross)} hint="Receipts dated this month, Dhaka time" />
+            <Card label="Active retainers" value={taka(picture.mrr)} hint={`${picture.retainers} retainers, monthly value`} />
+            <Card label="Monthly overhead" value={taka(picture.overhead)} hint="Active recurring costs" />
+            <Card label="Net retained" value={taka(picture.net)} hint="Collected, after reserves, costs, and payouts" />
+          </div>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <BarList
+              title="Where this month of collections goes"
+              hint="Reserves are a percent of what you collected. Costs and payouts are what you logged."
+              rows={[
+                { label: "Tax set aside", value: picture.tax, display: taka(picture.tax), bar: "bg-slate-400" },
+                { label: "Marketing set aside", value: picture.marketing, display: taka(picture.marketing), bar: "bg-sky-500" },
+                { label: "Founder set aside", value: picture.founder, display: taka(picture.founder), bar: "bg-amber-400" },
+                { label: "Internal reserve", value: picture.reserve, display: taka(picture.reserve), bar: "bg-emerald-700" },
+                { label: "Overhead", value: picture.overhead, display: taka(picture.overhead), bar: "bg-slate-500" },
+                { label: "Direct costs", value: picture.direct, display: taka(picture.direct), bar: "bg-rose-400" },
+                { label: "Payouts", value: picture.payouts, display: taka(picture.payouts), bar: "bg-cyan-600" },
+                { label: "Net retained", value: Math.max(0, picture.net), display: taka(picture.net), bar: "bg-emerald-500" },
+              ]}
+            />
+            <section className="rounded-3xl bg-white p-6 ring-1 ring-slate-200/80">
+              <h2 className="font-display text-lg font-semibold text-slate-950">If this month repeats</h2>
+              <p className="mt-1 text-sm text-slate-500">
+                Not a forecast. The same collection, the same monthly overhead, and the same reserves, for three months.
+                One-time costs and payouts from this month are not copied forward.
+              </p>
+              <ul className="mt-4 space-y-3 text-sm">
+                {[1, 2, 3].map((month) => {
+                  const retained = picture.gross - picture.tax - picture.marketing - picture.founder - picture.reserve - picture.overhead;
+                  return (
+                    <li key={month} className="flex items-center justify-between gap-3">
+                      <span className="text-slate-600">Month {month}</span>
+                      <span className="font-semibold text-slate-950">{taka(retained * month)} cumulative</span>
+                    </li>
+                  );
+                })}
+              </ul>
+              <p className="mt-4 text-sm text-slate-600">
+                {picture.retainers > 0
+                  ? `Retainers cover ${taka(picture.mrr)} a month before reserves. Monthly overhead is ${taka(picture.overhead)}.`
+                  : "Add a project as a retainer to see monthly recurring revenue."}
+              </p>
+              {provisionTotal > 100 ? (
+                <p className="mt-3 text-sm text-rose-600">The reserve percents add up to more than 100. Net retained will stay negative until you lower them in Rules.</p>
+              ) : null}
+            </section>
+          </div>
+        </div>
+      ) : null}
+
+      {tab === "Projects" && selected ? (
+        <ProjectBooks
+          project={selected}
+          projects={projects}
+          team={team}
+          payouts={payouts}
+          overhead={overhead}
+          settings={settings}
+          busy={busy}
+          onSelect={setProjectId}
+          onSave={(body) => send(body)}
+        />
+      ) : null}
+      {tab === "Projects" && !selected ? <p className="text-sm text-slate-500">Add a project first, then its contract can live here.</p> : null}
+
+      {tab === "Collections" ? (
+        <Collections
+          projects={projects}
+          settings={settings}
+          busy={busy}
+          onSave={(body) => send(body)}
+        />
+      ) : null}
+
+      {tab === "Payouts" ? (
+        <Payouts
+          projects={projects}
+          team={team}
+          payouts={payouts}
+          settings={settings}
+          busy={busy}
+          onSave={(body) => send(body)}
+        />
+      ) : null}
+
+      {tab === "Costs" ? (
+        <Costs
+          projects={projects}
+          overhead={overhead}
+          investments={investments}
+          settings={settings}
+          busy={busy}
+          onSave={(body) => send(body)}
+        />
+      ) : null}
+
+      {tab === "Rules" ? (
+        <Rules settings={settings} busy={busy} onSave={(next) => send({ kind: "settings", action: "save", settings: next })} />
+      ) : null}
+    </div>
+  );
+}
+
+function Card({ label, value, hint }: { label: string; value: string; hint: string }) {
+  return (
+    <div className="rounded-2xl bg-white px-5 py-4 ring-1 ring-slate-200/80">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">{label}</p>
+      <p className="mt-2 font-display text-2xl font-bold text-slate-950">{value}</p>
+      <p className="mt-1 text-xs text-slate-500">{hint}</p>
+    </div>
+  );
+}
+
+function ProjectBooks({
+  project,
+  projects,
+  team,
+  payouts,
+  overhead,
+  settings,
+  busy,
+  onSelect,
+  onSave,
+}: {
+  project: CmsProject;
+  projects: CmsProject[];
+  team: PublicTeamMember[];
+  payouts: CmsPayout[];
+  overhead: CmsOverhead[];
+  settings: TreasurySettings;
+  busy: boolean;
+  onSelect: (id: string) => void;
+  onSave: (body: Record<string, unknown>) => Promise<boolean>;
+}) {
+  const books = projectBooks(project, payouts, overhead, settings);
+  return (
+    <div className="space-y-4">
+      <div className="overflow-x-auto rounded-3xl bg-white ring-1 ring-slate-200/80">
+        <table className="w-full min-w-[760px] text-sm">
+          <thead className="text-left text-slate-500">
+            <tr>
+              {["Project", "Billing", "Contract", "Collected", "Costs", "Payouts", "Margin"].map((heading) => (
+                <th key={heading} className="px-4 py-3 font-semibold">{heading}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {projects.map((item) => {
+              const row = projectBooks(item, payouts, overhead, settings);
+              return (
+                <tr key={item.id} className="border-t border-slate-100">
+                  <td className="px-4 py-3">
+                    <button type="button" onClick={() => onSelect(item.id)} className="text-left font-medium text-emerald-800">
+                      {item.title}
+                    </button>
+                    <p className="text-xs text-slate-500">{item.company || item.status}</p>
+                  </td>
+                  <td className="px-4 py-3">{item.billing === "retainer" ? "Retainer" : "One time"}</td>
+                  <td className="px-4 py-3">{taka(row.contract)}</td>
+                  <td className="px-4 py-3">{taka(row.collected)}</td>
+                  <td className="px-4 py-3">{taka(row.costs)}</td>
+                  <td className="px-4 py-3">{taka(row.paidOut)}</td>
+                  <td className="px-4 py-3">{row.collected > 0 ? `${Math.round(row.margin * 100)}%` : "—"}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <form
+        key={project.updatedAt}
+        className="grid gap-3 rounded-3xl bg-white p-6 ring-1 ring-slate-200/80 sm:grid-cols-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const data = new FormData(event.currentTarget);
+          void onSave({
+            kind: "commercial",
+            action: "save",
+            projectId: project.id,
+            company: String(data.get("company") ?? ""),
+            billing: String(data.get("billing") ?? "once"),
+            valueCurrency: String(data.get("currency") ?? "USD"),
+            finalizedValue: Number(data.get("contract") ?? 0),
+            monthlyValue: Number(data.get("monthly") ?? 0),
+            completion: Number(data.get("completion") ?? 0),
+          });
+        }}
+      >
+        <h2 className="font-display text-lg font-semibold text-slate-950 sm:col-span-2">{project.title}</h2>
+        <label className="text-sm text-slate-600">
+          Client
+          <input name="company" defaultValue={project.company ?? ""} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-900" />
+        </label>
+        <label className="text-sm text-slate-600">
+          Billing
+          <select name="billing" defaultValue={project.billing ?? "once"} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-900">
+            <option value="once">One time</option>
+            <option value="retainer">Monthly retainer</option>
+          </select>
+        </label>
+        <label className="text-sm text-slate-600">
+          Currency
+          <select name="currency" defaultValue={project.valueCurrency ?? "USD"} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-900">
+            {currencies.map((item) => (
+              <option key={item}>{item}</option>
+            ))}
+          </select>
+        </label>
+        <label className="text-sm text-slate-600">
+          Contract value
+          <input name="contract" type="number" min="0" step="0.01" defaultValue={project.finalizedValue ?? project.dealValue ?? 0} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-900" />
+        </label>
+        <label className="text-sm text-slate-600">
+          Monthly retainer
+          <input name="monthly" type="number" min="0" step="0.01" defaultValue={project.monthlyValue ?? 0} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-900" />
+        </label>
+        <label className="text-sm text-slate-600">
+          Completion %
+          <input name="completion" type="number" min="0" max="100" step="1" defaultValue={project.completion ?? 0} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-900" />
+        </label>
+        <p className="text-sm text-slate-500 sm:col-span-2">
+          Collected {taka(books.collected)} · still a contract of {taka(books.contract)} · margin {books.collected > 0 ? `${Math.round(books.margin * 100)}%` : "starts once money arrives"}
+        </p>
+        <button type="submit" disabled={busy} className="w-fit rounded-full bg-emerald-500 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">
+          Save project books
+        </button>
+      </form>
+      <div className="space-y-2 rounded-3xl bg-white p-6 ring-1 ring-slate-200/80">
+        <p className="text-sm font-semibold text-slate-900">Share of what is collected</p>
+        {team.map((person) => {
+          const share = project.shares?.find((item) => item.memberId === person.id)?.percent ?? 0;
+          return (
+            <form
+              key={`${project.id}-${person.id}-${share}`}
+              className="flex flex-wrap items-center gap-2 text-sm"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const data = new FormData(event.currentTarget);
+                void onSave({ kind: "share", action: "set", projectId: project.id, memberId: person.id, percent: Number(data.get("percent") ?? 0) });
+              }}
+            >
+              <span className="w-40 text-slate-700">{person.name}</span>
+              <input name="percent" type="number" min="0" max="100" step="0.1" defaultValue={share} className="w-24 rounded-xl border border-slate-200 px-3 py-1.5" />
+              <span className="text-slate-500">%</span>
+              <button type="submit" disabled={busy} className="font-semibold text-emerald-700">Save</button>
+            </form>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function Collections({
+  projects,
+  settings,
+  busy,
+  onSave,
+}: {
+  projects: CmsProject[];
+  settings: TreasurySettings;
+  busy: boolean;
+  onSave: (body: Record<string, unknown>) => Promise<boolean>;
+}) {
+  const rows = projects.flatMap((project) =>
+    (project.receipts ?? []).map((receipt) => ({ ...receipt, projectId: project.id, title: project.title })),
+  );
+  return (
+    <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
+      <form
+        className="space-y-3 rounded-3xl bg-white p-5 ring-1 ring-slate-200/80"
+        onSubmit={async (event) => {
+          event.preventDefault();
+          const form = event.currentTarget;
+          const data = new FormData(form);
+          const ok = await onSave({
+            kind: "receipt",
+            action: "add",
+            projectId: String(data.get("projectId") ?? ""),
+            date: String(data.get("date") ?? ""),
+            method: String(data.get("method") ?? ""),
+            currency: String(data.get("currency") ?? "USD"),
+            amount: Number(data.get("amount") ?? 0),
+            note: String(data.get("note") ?? ""),
+          });
+          if (ok) form.reset();
+        }}
+      >
+        <h2 className="font-display text-lg font-semibold text-slate-950">Log a collection</h2>
+        <Select name="projectId" label="Project" options={projects.map((project) => ({ value: project.id, label: project.title }))} />
+        <Text name="date" label="Date" type="date" />
+        <Select name="method" label="Method" options={methods.map((item) => ({ value: item, label: item }))} />
+        <Select name="currency" label="Currency" options={currencies.map((item) => ({ value: item, label: item }))} />
+        <Text name="amount" label="Amount" type="number" />
+        <Text name="note" label="Note" />
+        <button type="submit" disabled={busy} className="rounded-full bg-emerald-500 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">Add collection</button>
+      </form>
+      <div className="overflow-x-auto rounded-3xl bg-white ring-1 ring-slate-200/80">
+        <table className="w-full min-w-[640px] text-sm">
+          <thead className="text-left text-slate-500">
+            <tr>
+              {["Date", "Project", "Method", "Amount", "In taka", ""].map((heading) => (
+                <th key={heading} className="px-4 py-3 font-semibold">{heading}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.length === 0 ? (
+              <tr><td colSpan={6} className="px-4 py-6 text-slate-500">No collections yet.</td></tr>
+            ) : rows.map((row) => (
+              <tr key={row.id} className="border-t border-slate-100">
+                <td className="px-4 py-3">{row.date}</td>
+                <td className="px-4 py-3">{row.title}</td>
+                <td className="px-4 py-3">{row.method || "—"}</td>
+                <td className="px-4 py-3">{row.amount} {row.currency ?? "USD"}</td>
+                <td className="px-4 py-3">{taka(toBdt(row.amount, row.currency, settings))}</td>
+                <td className="px-4 py-3">
+                  <button type="button" disabled={busy} onClick={() => void onSave({ kind: "receipt", action: "delete", projectId: row.projectId, id: row.id })} className="text-rose-600">Remove</button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function Payouts({
+  projects,
+  team,
+  payouts,
+  settings,
+  busy,
+  onSave,
+}: {
+  projects: CmsProject[];
+  team: PublicTeamMember[];
+  payouts: CmsPayout[];
+  settings: TreasurySettings;
+  busy: boolean;
+  onSave: (body: Record<string, unknown>) => Promise<boolean>;
+}) {
+  return (
+    <div className="space-y-4">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {team.map((person) => {
+          const due = projects.reduce(
+            (sum, project) => {
+              const row = memberDueBdt(project, person.id, payouts, settings);
+              return { owed: sum.owed + row.owed, paid: sum.paid + row.paid };
+            },
+            { owed: 0, paid: 0 },
+          );
+          return (
+            <div key={person.id} className="rounded-2xl bg-white px-4 py-3 ring-1 ring-slate-200/80">
+              <p className="font-medium text-slate-950">{person.name}</p>
+              <p className="text-sm text-slate-500">Payable {taka(due.owed)} · paid {taka(due.paid)} · left {taka(Math.max(0, due.owed - due.paid))}</p>
+              <form
+                className="mt-2 flex items-center gap-2 text-sm"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const data = new FormData(event.currentTarget);
+                  void onSave({ kind: "member", action: "share", memberId: person.id, percent: Number(data.get("percent") ?? 0) });
+                }}
+              >
+                <span className="text-slate-500">Default share</span>
+                <input name="percent" type="number" min="0" max="100" step="0.1" defaultValue={person.defaultShare ?? 0} className="w-20 rounded-xl border border-slate-200 px-2 py-1" />
+                <button type="submit" disabled={busy} className="font-semibold text-emerald-700">Save</button>
+              </form>
+            </div>
+          );
+        })}
+      </div>
+      <form
+        className="grid gap-3 rounded-3xl bg-white p-5 ring-1 ring-slate-200/80 sm:grid-cols-3"
+        onSubmit={async (event) => {
+          event.preventDefault();
+          const form = event.currentTarget;
+          const data = new FormData(form);
+          const ok = await onSave({
+            kind: "payout",
+            action: "add",
+            projectId: String(data.get("projectId") ?? ""),
+            memberId: String(data.get("memberId") ?? ""),
+            date: String(data.get("date") ?? ""),
+            method: String(data.get("method") ?? ""),
+            currency: String(data.get("currency") ?? "BDT"),
+            amount: Number(data.get("amount") ?? 0),
+            note: String(data.get("note") ?? ""),
+          });
+          if (ok) form.reset();
+        }}
+      >
+        <h2 className="font-display text-lg font-semibold text-slate-950 sm:col-span-3">Pay a share</h2>
+        <Select name="memberId" label="Person" options={team.map((person) => ({ value: person.id, label: person.name }))} />
+        <Select name="projectId" label="Project" options={projects.map((project) => ({ value: project.id, label: project.title }))} />
+        <Text name="date" label="Date" type="date" />
+        <Select name="method" label="Method" options={methods.map((item) => ({ value: item, label: item }))} />
+        <Select name="currency" label="Currency" options={currencies.map((item) => ({ value: item, label: item }))} />
+        <Text name="amount" label="Amount" type="number" />
+        <Text name="note" label="Note" />
+        <button type="submit" disabled={busy} className="w-fit rounded-full bg-emerald-500 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">Add payout</button>
+      </form>
+      <ul className="divide-y divide-slate-100 rounded-3xl bg-white px-5 ring-1 ring-slate-200/80">
+        {payouts.length === 0 ? <li className="py-4 text-sm text-slate-500">No payouts yet.</li> : null}
+        {payouts.map((payout) => {
+          const person = team.find((item) => item.id === payout.memberId)?.name ?? "Person";
+          const project = projects.find((item) => item.id === payout.projectId)?.title ?? "Project";
+          return (
+            <li key={payout.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
+              <span>{payout.date} · {person} · {project} · {payout.amount} {payout.currency ?? "USD"} · {taka(toBdt(payout.amount, payout.currency, settings))}</span>
+              <button type="button" disabled={busy} onClick={() => void onSave({ kind: "payout", action: "delete", id: payout.id })} className="text-rose-600">Remove</button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+function Costs({
+  projects,
+  overhead,
+  investments,
+  settings,
+  busy,
+  onSave,
+}: {
+  projects: CmsProject[];
+  overhead: CmsOverhead[];
+  investments: CmsInvestment[];
+  settings: TreasurySettings;
+  busy: boolean;
+  onSave: (body: Record<string, unknown>) => Promise<boolean>;
+}) {
+  const monthly = overhead.filter((item) => item.cycle === "monthly" && item.active).reduce((sum, item) => sum + toBdt(item.amount, item.currency, settings), 0);
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-slate-500">Active monthly overhead is {taka(monthly)}. A one-time cost counts in the month of its date.</p>
+      <form
+        className="grid gap-3 rounded-3xl bg-white p-5 ring-1 ring-slate-200/80 sm:grid-cols-3"
+        onSubmit={async (event) => {
+          event.preventDefault();
+          const form = event.currentTarget;
+          const data = new FormData(form);
+          const ok = await onSave({
+            kind: "overhead",
+            action: "add",
+            name: String(data.get("name") ?? ""),
+            category: String(data.get("category") ?? "Other"),
+            cycle: String(data.get("cycle") ?? "monthly"),
+            currency: String(data.get("currency") ?? "USD"),
+            amount: Number(data.get("amount") ?? 0),
+            date: String(data.get("date") ?? ""),
+            projectId: String(data.get("projectId") ?? ""),
+            note: String(data.get("note") ?? ""),
+            active: true,
+          });
+          if (ok) form.reset();
+        }}
+      >
+        <h2 className="font-display text-lg font-semibold text-slate-950 sm:col-span-3">Add a cost</h2>
+        <Text name="name" label="Name" />
+        <Select name="category" label="Category" options={categories.map((item) => ({ value: item, label: item }))} />
+        <Select name="cycle" label="Cycle" options={[{ value: "monthly", label: "Monthly" }, { value: "once", label: "One time" }]} />
+        <Select name="currency" label="Currency" options={currencies.map((item) => ({ value: item, label: item }))} />
+        <Text name="amount" label="Amount" type="number" />
+        <Text name="date" label="Date" type="date" />
+        <Select name="projectId" label="Project" options={[{ value: "", label: "Shared" }, ...projects.map((project) => ({ value: project.id, label: project.title }))]} />
+        <Text name="note" label="Note" />
+        <button type="submit" disabled={busy} className="w-fit rounded-full bg-emerald-500 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">Add cost</button>
+      </form>
+      <ul className="divide-y divide-slate-100 rounded-3xl bg-white px-5 ring-1 ring-slate-200/80">
+        {overhead.map((item) => (
+          <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
+            <span>{item.name} · {item.category} · {item.cycle} · {item.amount} {item.currency} · {taka(toBdt(item.amount, item.currency, settings))}{item.active ? "" : " · paused"}</span>
+            <button type="button" disabled={busy} onClick={() => void onSave({ kind: "overhead", action: "delete", id: item.id })} className="text-rose-600">Remove</button>
+          </li>
+        ))}
+        {investments.map((item) => (
+          <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
+            <span>{item.date} · {item.section} · {item.amount} USD · {taka(toBdt(item.amount, "USD", settings))} · earlier investment</span>
+            <button type="button" disabled={busy} onClick={() => void onSave({ kind: "investment", action: "delete", id: item.id })} className="text-rose-600">Remove</button>
+          </li>
+        ))}
+        {overhead.length === 0 && investments.length === 0 ? <li className="py-4 text-slate-500">No costs yet.</li> : null}
+      </ul>
+    </div>
+  );
+}
+
+function Rules({
+  settings,
+  busy,
+  onSave,
+}: {
+  settings: TreasurySettings;
+  busy: boolean;
+  onSave: (settings: TreasurySettings) => Promise<boolean>;
+}) {
+  return (
+    <form
+      className="grid max-w-xl gap-3 rounded-3xl bg-white p-6 ring-1 ring-slate-200/80 sm:grid-cols-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const data = new FormData(event.currentTarget);
+        void onSave({
+          usdToBdt: Number(data.get("usdToBdt")),
+          eurToBdt: Number(data.get("eurToBdt")),
+          taxPercent: Number(data.get("taxPercent")),
+          marketingPercent: Number(data.get("marketingPercent")),
+          founderPercent: Number(data.get("founderPercent")),
+          reservePercent: Number(data.get("reservePercent")),
+        });
+      }}
+    >
+      <h2 className="font-display text-lg font-semibold text-slate-950 sm:col-span-2">Rates and reserves</h2>
+      <p className="text-sm text-slate-500 sm:col-span-2">Every taka total uses these rates. Reserves are a percent of collections, not of profit.</p>
+      <Text name="usdToBdt" label="1 USD in BDT" type="number" defaultValue={String(settings.usdToBdt)} />
+      <Text name="eurToBdt" label="1 EUR in BDT" type="number" defaultValue={String(settings.eurToBdt)} />
+      <Text name="taxPercent" label="Tax %" type="number" defaultValue={String(settings.taxPercent)} />
+      <Text name="marketingPercent" label="Marketing %" type="number" defaultValue={String(settings.marketingPercent)} />
+      <Text name="founderPercent" label="Founder %" type="number" defaultValue={String(settings.founderPercent)} />
+      <Text name="reservePercent" label="Internal reserve %" type="number" defaultValue={String(settings.reservePercent)} />
+      <button type="submit" disabled={busy} className="w-fit rounded-full bg-emerald-500 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">Save rules</button>
+    </form>
+  );
+}
+
+function Text({ name, label, type = "text", defaultValue }: { name: string; label: string; type?: string; defaultValue?: string }) {
+  return (
+    <label className="block text-sm text-slate-600">
+      {label}
+      <input name={name} type={type} step={type === "number" ? "0.01" : undefined} min={type === "number" ? "0" : undefined} defaultValue={defaultValue} required={type !== "text" || name === "name"} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-900" />
+    </label>
+  );
+}
+
+function Select({ name, label, options }: { name: string; label: string; options: { value: string; label: string }[] }) {
+  return (
+    <label className="block text-sm text-slate-600">
+      {label}
+      <select name={name} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-900">
+        {options.map((option) => (
+          <option key={option.value || "none"} value={option.value}>{option.label}</option>
+        ))}
+      </select>
+    </label>
+  );
+}

@@ -1,4 +1,61 @@
-import type { CmsInvestment, CmsPayout, CmsProject } from "@/lib/cms-types";
+import type {
+  CmsInvestment,
+  CmsOverhead,
+  CmsPayout,
+  CmsProject,
+  CmsStore,
+  MoneyCurrency,
+  TreasurySettings,
+} from "@/lib/cms-types";
+
+export const defaultTreasury: TreasurySettings = {
+  usdToBdt: 120,
+  eurToBdt: 136,
+  taxPercent: 5,
+  marketingPercent: 15,
+  founderPercent: 20,
+  reservePercent: 50,
+};
+
+export function treasuryOf(store: Pick<CmsStore, "treasury">): TreasurySettings {
+  const saved = store.treasury;
+  if (!saved) return defaultTreasury;
+  return {
+    usdToBdt: positive(saved.usdToBdt, defaultTreasury.usdToBdt),
+    eurToBdt: positive(saved.eurToBdt, defaultTreasury.eurToBdt),
+    taxPercent: percent(saved.taxPercent, defaultTreasury.taxPercent),
+    marketingPercent: percent(saved.marketingPercent, defaultTreasury.marketingPercent),
+    founderPercent: percent(saved.founderPercent, defaultTreasury.founderPercent),
+    reservePercent: percent(saved.reservePercent, defaultTreasury.reservePercent),
+  };
+}
+
+function positive(value: number, fallback: number) {
+  return Number.isFinite(value) && value > 0 ? value : fallback;
+}
+
+function percent(value: number, fallback: number) {
+  return Number.isFinite(value) && value >= 0 && value <= 100 ? value : fallback;
+}
+
+export function toBdt(amount: number, currency: MoneyCurrency | undefined, rates: TreasurySettings) {
+  const value = Number(amount) || 0;
+  if (currency === "BDT") return value;
+  if (currency === "EUR") return value * rates.eurToBdt;
+  return value * rates.usdToBdt;
+}
+
+export function toUsd(amount: number, currency: MoneyCurrency | undefined, rates: TreasurySettings) {
+  const rate = rates.usdToBdt || 1;
+  return toBdt(amount, currency, rates) / rate;
+}
+
+export function taka(value: number) {
+  const formatted = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(
+    Number.isFinite(value) ? value : 0,
+  );
+  return `৳${formatted}`;
+}
 
 export function money(value: number) {
   return new Intl.NumberFormat("en-US", {
@@ -41,15 +98,42 @@ export function receivedOf(project: CmsProject) {
   );
 }
 
+export function receivedUsd(project: CmsProject, rates: TreasurySettings) {
+  return (project.receipts ?? []).reduce(
+    (sum, receipt) => sum + toUsd(receipt.amount, receipt.currency, rates),
+    0,
+  );
+}
+
+export function receivedBdt(project: CmsProject, rates: TreasurySettings) {
+  return (project.receipts ?? []).reduce(
+    (sum, receipt) => sum + toBdt(receipt.amount, receipt.currency, rates),
+    0,
+  );
+}
+
+export function finalizedUsd(project: CmsProject, rates: TreasurySettings) {
+  return toUsd(finalizedOf(project), project.valueCurrency, rates);
+}
+
+export function finalizedBdt(project: CmsProject, rates: TreasurySettings) {
+  return toBdt(finalizedOf(project), project.valueCurrency, rates);
+}
+
 export function remainingOf(project: CmsProject) {
   return Math.max(0, finalizedOf(project) - receivedOf(project));
 }
 
-export function incomeBetween(projects: CmsProject[], start: string, end: string) {
+export function incomeBetween(
+  projects: CmsProject[],
+  start: string,
+  end: string,
+  rates: TreasurySettings = defaultTreasury,
+) {
   let sum = 0;
   for (const project of projects) {
     for (const receipt of project.receipts ?? []) {
-      if (receipt.date >= start && receipt.date <= end) sum += Number(receipt.amount) || 0;
+      if (receipt.date >= start && receipt.date <= end) sum += toUsd(receipt.amount, receipt.currency, rates);
     }
   }
   return sum;
@@ -82,7 +166,12 @@ export function weekStart(today = todayInDhaka()) {
   return shiftDate(today, -6);
 }
 
-export function recentWeekIncome(projects: CmsProject[], weeks = 8, now = new Date()) {
+export function recentWeekIncome(
+  projects: CmsProject[],
+  weeks = 8,
+  now = new Date(),
+  rates: TreasurySettings = defaultTreasury,
+) {
   const today = todayInDhaka(now);
   const rows: { label: string; value: number }[] = [];
   for (let index = weeks - 1; index >= 0; index -= 1) {
@@ -93,7 +182,98 @@ export function recentWeekIncome(projects: CmsProject[], weeks = 8, now = new Da
       month: "short",
       timeZone: "UTC",
     }).format(new Date(`${end}T00:00:00Z`));
-    rows.push({ label, value: incomeBetween(projects, start, end) });
+    rows.push({ label, value: incomeBetween(projects, start, end, rates) });
   }
   return rows;
+}
+
+export function memberDueBdt(project: CmsProject, memberId: string, payouts: CmsPayout[], rates: TreasurySettings) {
+  const share = (project.shares ?? []).find((item) => item.memberId === memberId);
+  const percent = share?.percent ?? 0;
+  const owed = (percent / 100) * receivedBdt(project, rates);
+  const paid = payouts
+    .filter((payout) => payout.projectId === project.id && payout.memberId === memberId)
+    .reduce((sum, payout) => sum + toBdt(payout.amount, payout.currency, rates), 0);
+  return {
+    percent,
+    owed,
+    paid,
+    remaining: Math.max(0, Math.round((owed - paid) * 100) / 100),
+  };
+}
+
+export type TreasuryPicture = {
+  gross: number;
+  mrr: number;
+  retainers: number;
+  overhead: number;
+  direct: number;
+  payouts: number;
+  tax: number;
+  marketing: number;
+  founder: number;
+  reserve: number;
+  net: number;
+  rates: TreasurySettings;
+};
+
+export function treasuryPicture(
+  store: Pick<CmsStore, "projects" | "payouts" | "investments" | "overhead" | "treasury">,
+  now = new Date(),
+): TreasuryPicture {
+  const rates = treasuryOf(store);
+  const today = todayInDhaka(now);
+  const start = monthStart(today);
+  const inMonth = (date: string) => date >= start && date <= today;
+
+  let gross = 0;
+  let mrr = 0;
+  let retainers = 0;
+  for (const project of store.projects) {
+    for (const receipt of project.receipts ?? []) {
+      if (inMonth(receipt.date)) gross += toBdt(receipt.amount, receipt.currency, rates);
+    }
+    if (project.billing === "retainer" && project.status !== "completed" && (project.monthlyValue ?? 0) > 0) {
+      mrr += toBdt(project.monthlyValue ?? 0, project.valueCurrency, rates);
+      retainers += 1;
+    }
+  }
+
+  let overhead = 0;
+  let direct = 0;
+  for (const item of store.overhead ?? []) {
+    const value = toBdt(item.amount, item.currency, rates);
+    if (item.cycle === "monthly" && item.active) overhead += value;
+    if (item.cycle === "once" && inMonth(item.date)) direct += value;
+  }
+  for (const item of store.investments ?? []) {
+    if (inMonth(item.date)) direct += toBdt(item.amount, "USD", rates);
+  }
+
+  let payouts = 0;
+  for (const payout of store.payouts ?? []) {
+    if (inMonth(payout.date)) payouts += toBdt(payout.amount, payout.currency, rates);
+  }
+
+  const tax = (gross * rates.taxPercent) / 100;
+  const marketing = (gross * rates.marketingPercent) / 100;
+  const founder = (gross * rates.founderPercent) / 100;
+  const reserve = (gross * rates.reservePercent) / 100;
+  const net = gross - tax - marketing - founder - reserve - overhead - direct - payouts;
+
+  return { gross, mrr, retainers, overhead, direct, payouts, tax, marketing, founder, reserve, net, rates };
+}
+
+export function projectBooks(project: CmsProject, payouts: CmsPayout[], overhead: CmsOverhead[], rates: TreasurySettings) {
+  const contract = finalizedBdt(project, rates);
+  const collected = receivedBdt(project, rates);
+  const paidOut = payouts
+    .filter((item) => item.projectId === project.id)
+    .reduce((sum, item) => sum + toBdt(item.amount, item.currency, rates), 0);
+  const costs = overhead
+    .filter((item) => item.projectId === project.id)
+    .reduce((sum, item) => sum + toBdt(item.amount, item.currency, rates), 0);
+  const profit = collected - costs - paidOut;
+  const margin = collected > 0 ? profit / collected : 0;
+  return { contract, collected, paidOut, costs, profit, margin };
 }

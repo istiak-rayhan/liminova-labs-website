@@ -14,11 +14,15 @@ export type ProjectPhase = {
   value: number;
 };
 
+export type MoneyCurrency = "BDT" | "USD" | "EUR";
+
 export type ProjectReceipt = {
   id: string;
   amount: number;
   date: string;
   note: string;
+  currency?: MoneyCurrency;
+  method?: string;
 };
 
 export type ProjectShare = {
@@ -32,6 +36,32 @@ export type CmsPayout = {
   memberId: string;
   amount: number;
   date: string;
+  note: string;
+  currency?: MoneyCurrency;
+  method?: string;
+};
+
+export type TreasurySettings = {
+  usdToBdt: number;
+  eurToBdt: number;
+  taxPercent: number;
+  marketingPercent: number;
+  founderPercent: number;
+  reservePercent: number;
+};
+
+export type OverheadCategory = "Software" | "Hosting" | "Workspace" | "Marketing" | "Other";
+
+export type CmsOverhead = {
+  id: string;
+  name: string;
+  category: OverheadCategory;
+  cycle: "monthly" | "once";
+  currency: MoneyCurrency;
+  amount: number;
+  date: string;
+  projectId: string;
+  active: boolean;
   note: string;
 };
 
@@ -64,8 +94,15 @@ export type CmsProject = {
   quotation: string;
   /** Client company. Private. Not shown on the public site. */
   company?: string;
-  /** Signed contract value in USD. */
+  /** Signed contract value, in valueCurrency. Older rows are USD. */
   finalizedValue?: number;
+  /** Currency of the contract and the monthly retainer. */
+  valueCurrency?: MoneyCurrency;
+  billing?: "once" | "retainer";
+  /** Monthly retainer in valueCurrency. */
+  monthlyValue?: number;
+  /** Delivery completion, 0 to 100. */
+  completion?: number;
   /** @deprecated mirror of finalizedValue for older saves */
   dealValue?: number;
   phases?: ProjectPhase[];
@@ -92,6 +129,8 @@ export type CmsTeamMember = {
   title: string;
   focus: string;
   active: boolean;
+  /** Default percent of collected project money. */
+  defaultShare?: number;
   /** Login email. Set by leadership. */
   email?: string;
   /** Scrypt hash. Never send this to the browser. */
@@ -150,5 +189,7 @@ export type CmsStore = {
   outreach: CmsOutreach[];
   payouts: CmsPayout[];
   investments: CmsInvestment[];
+  overhead?: CmsOverhead[];
+  treasury?: TreasurySettings;
   updatedAt: string;
 };

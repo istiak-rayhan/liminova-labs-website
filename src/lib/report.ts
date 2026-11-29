@@ -1,12 +1,12 @@
 import type { CmsStore, LeadStage, ProjectStatus } from "@/lib/cms-types";
 import {
-  finalizedOf,
+  finalizedUsd,
   incomeBetween,
   investmentTotal,
   monthStart,
-  receivedOf,
-  remainingOf,
+  receivedUsd,
   todayInDhaka,
+  treasuryOf,
   weekStart,
 } from "@/lib/finance";
 
@@ -46,17 +46,22 @@ export function buildReport(store: CmsStore, now = Date.now()) {
 
   const openProjects = projects.filter((project) => project.status !== "completed");
   const today = todayInDhaka(new Date(now));
+  const rates = treasuryOf(store);
   const projectMoney = projects
-    .map((project) => ({
-      id: project.id,
-      title: project.title,
-      company: project.company?.trim() || "—",
-      status: project.status,
-      onSite: project.published,
-      finalized: finalizedOf(project),
-      received: receivedOf(project),
-      remaining: remainingOf(project),
-    }))
+    .map((project) => {
+      const finalized = finalizedUsd(project, rates);
+      const received = receivedUsd(project, rates);
+      return {
+        id: project.id,
+        title: project.title,
+        company: project.company?.trim() || "—",
+        status: project.status,
+        onSite: project.published,
+        finalized,
+        received,
+        remaining: Math.max(0, finalized - received),
+      };
+    })
     .sort((a, b) => b.received - a.received || a.title.localeCompare(b.title));
   const earned = projectMoney.reduce((sum, row) => sum + row.received, 0);
   const toCollect = projectMoney.reduce((sum, row) => sum + row.remaining, 0);
@@ -116,8 +121,8 @@ export function buildReport(store: CmsStore, now = Date.now()) {
     pipelineRemaining,
     earned,
     toCollect,
-    monthIncome: incomeBetween(projects, monthStart(today), today),
-    weekIncome: incomeBetween(projects, weekStart(today), today),
+    monthIncome: incomeBetween(projects, monthStart(today), today, rates),
+    weekIncome: incomeBetween(projects, weekStart(today), today, rates),
     invested,
     net: earned - invested,
     bySection: [...sectionTotals.entries()]

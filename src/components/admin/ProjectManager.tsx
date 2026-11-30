@@ -5,7 +5,8 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, Star, Upload, X } from "lucide-react";
 import type { CmsProject, CmsTeamMember, ProjectStatus } from "@/lib/cms-types";
-import { money, remainingOf, receivedOf } from "@/lib/finance";
+import CompanyPicker from "@/components/admin/CompanyPicker";
+import { companyNames, money, remainingOf, receivedOf } from "@/lib/finance";
 import { statusLabels } from "@/lib/report";
 import ProjectAccounts from "@/components/admin/ProjectAccounts";
 
@@ -69,10 +70,15 @@ export default function ProjectManager({
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [addedCompanies, setAddedCompanies] = useState<string[]>([]);
 
   const visible = useMemo(
     () => (filter ? projects.filter((project) => project.status === filter) : projects),
     [projects, filter],
+  );
+  const companies = useMemo(
+    () => companyNames([...projects, ...addedCompanies.map((company) => ({ company }))]),
+    [projects, addedCompanies],
   );
 
   function startCreate() {
@@ -532,15 +538,12 @@ export default function ProjectManager({
               <p className="md:col-span-2 text-sm text-slate-500 -mt-2">
                 Company, contract value, receipts, phases, and who is assigned. Hidden from the public site.
               </p>
-              <label className="block text-sm">
-                <span className="font-medium text-slate-700">Company</span>
-                <input
-                  value={editing.company ?? ""}
-                  onChange={(event) => setEditing({ ...editing, company: event.target.value })}
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2"
-                  placeholder="Client company"
-                />
-              </label>
+              <CompanyPicker
+                value={editing.company ?? ""}
+                companies={companies}
+                onChange={(company) => setEditing({ ...editing, company })}
+                onAdd={(company) => setAddedCompanies((current) => companyNames([...current.map((name) => ({ company: name })), { company }]))}
+              />
             </>
           ) : (
             <h3 className="md:col-span-2 font-semibold text-slate-900 pt-2">Delivery</h3>

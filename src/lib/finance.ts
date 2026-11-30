@@ -139,6 +139,62 @@ export function incomeBetween(
   return sum;
 }
 
+export function incomeBetweenBdt(
+  projects: CmsProject[],
+  start: string,
+  end: string,
+  rates: TreasurySettings = defaultTreasury,
+) {
+  let sum = 0;
+  for (const project of projects) {
+    for (const receipt of project.receipts ?? []) {
+      if (receipt.date >= start && receipt.date <= end) sum += toBdt(receipt.amount, receipt.currency, rates);
+    }
+  }
+  return sum;
+}
+
+export function cleanCompany(value: string | undefined) {
+  return (value ?? "").trim().replace(/\s+/g, " ").slice(0, 160);
+}
+
+export function companyNames(projects: { company?: string }[]) {
+  const seen = new Map<string, string>();
+  for (const project of projects) {
+    const name = cleanCompany(project.company);
+    if (!name) continue;
+    const key = name.toLowerCase();
+    if (!seen.has(key)) seen.set(key, name);
+  }
+  return [...seen.values()].sort((a, b) => a.localeCompare(b));
+}
+
+export function monthLabel(month: string) {
+  const [year, mon] = month.split("-").map(Number);
+  if (!year || !mon) return month;
+  return new Intl.DateTimeFormat("en-GB", {
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(year, mon - 1, 1)));
+}
+
+export function incomeByMonth(projects: CmsProject[], rates: TreasurySettings, company = "") {
+  const wanted = cleanCompany(company).toLowerCase();
+  const buckets = new Map<string, number>();
+  for (const project of projects) {
+    if (wanted && cleanCompany(project.company).toLowerCase() !== wanted) continue;
+    for (const receipt of project.receipts ?? []) {
+      const month = receipt.date.slice(0, 7);
+      if (!/^\d{4}-\d{2}$/.test(month)) continue;
+      buckets.set(month, (buckets.get(month) ?? 0) + toBdt(receipt.amount, receipt.currency, rates));
+    }
+  }
+  return [...buckets.entries()]
+    .sort((a, b) => b[0].localeCompare(a[0]))
+    .map(([month, value]) => ({ month, label: monthLabel(month), value }));
+}
+
 export function memberDue(project: CmsProject, memberId: string, payouts: CmsPayout[]) {
   const share = (project.shares ?? []).find((item) => item.memberId === memberId);
   const percent = share?.percent ?? 0;
@@ -262,6 +318,24 @@ export function treasuryPicture(
   const net = gross - tax - marketing - founder - reserve - overhead - direct - payouts;
 
   return { gross, mrr, retainers, overhead, direct, payouts, tax, marketing, founder, reserve, net, rates };
+}
+
+export function dueToTeam(
+  projects: CmsProject[],
+  memberIds: string[],
+  payouts: CmsPayout[],
+  rates: TreasurySettings,
+) {
+  let owed = 0;
+  let paid = 0;
+  for (const memberId of memberIds) {
+    for (const project of projects) {
+      const row = memberDueBdt(project, memberId, payouts, rates);
+      owed += row.owed;
+      paid += row.paid;
+    }
+  }
+  return { owed, paid, left: Math.max(0, Math.round((owed - paid) * 100) / 100) };
 }
 
 export function projectBooks(project: CmsProject, payouts: CmsPayout[], overhead: CmsOverhead[], rates: TreasurySettings) {

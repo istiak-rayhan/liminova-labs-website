@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import CompanyPicker from "@/components/admin/CompanyPicker";
 import type {
   CmsInvestment,
   CmsOverhead,
@@ -12,7 +13,7 @@ import type {
   PublicTeamMember,
   TreasurySettings,
 } from "@/lib/cms-types";
-import { memberDueBdt, projectBooks, taka, toBdt, treasuryPicture } from "@/lib/finance";
+import { cleanCompany, companyNames, dueToTeam, incomeByMonth, memberDueBdt, projectBooks, taka, toBdt, treasuryPicture } from "@/lib/finance";
 import BarList from "@/components/admin/BarList";
 
 const currencies: MoneyCurrency[] = ["BDT", "USD", "EUR"];
@@ -48,10 +49,19 @@ export default function TreasuryDesk({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [projectId, setProjectId] = useState(initialProjects[0]?.id ?? "");
+  const [addedCompanies, setAddedCompanies] = useState<string[]>([]);
 
   const picture = useMemo(
     () => treasuryPicture({ projects, payouts, investments, overhead, treasury: settings }),
     [projects, payouts, investments, overhead, settings],
+  );
+  const companies = useMemo(
+    () => companyNames([...projects.map((project) => ({ company: project.company })), ...addedCompanies.map((company) => ({ company }))]),
+    [projects, addedCompanies],
+  );
+  const due = useMemo(
+    () => dueToTeam(projects, team.map((person) => person.id), payouts, settings),
+    [projects, team, payouts, settings],
   );
   const selected = projects.find((project) => project.id === projectId) ?? projects[0];
 
@@ -119,11 +129,12 @@ export default function TreasuryDesk({
 
       {tab === "Snapshot" ? (
         <div className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             <Card label="Collected this month" value={taka(picture.gross)} hint="Receipts dated this month, Dhaka time" />
             <Card label="Active retainers" value={taka(picture.mrr)} hint={`${picture.retainers} retainers, monthly value`} />
             <Card label="Monthly overhead" value={taka(picture.overhead)} hint="Active recurring costs" />
             <Card label="Net retained" value={taka(picture.net)} hint="Collected, after reserves, costs, and payouts" />
+            <Card label="Due payment" value={taka(due.left)} hint="Still owed to the team, across every project" />
           </div>
           <div className="grid gap-4 lg:grid-cols-2">
             <BarList
@@ -178,8 +189,10 @@ export default function TreasuryDesk({
           payouts={payouts}
           overhead={overhead}
           settings={settings}
+          companies={companies}
           busy={busy}
           onSelect={setProjectId}
+          onAddCompany={(name) => setAddedCompanies((current) => companyNames([...current.map((company) => ({ company })), { company: name }]))}
           onSave={(body) => send(body)}
         />
       ) : null}
@@ -189,6 +202,7 @@ export default function TreasuryDesk({
         <Collections
           projects={projects}
           settings={settings}
+          companies={companies}
           busy={busy}
           onSave={(body) => send(body)}
         />
@@ -223,6 +237,19 @@ export default function TreasuryDesk({
   );
 }
 
+function ProjectCompany({
+  company,
+  companies,
+  onAdd,
+}: {
+  company: string;
+  companies: string[];
+  onAdd: (name: string) => void;
+}) {
+  const [value, setValue] = useState(company);
+  return <CompanyPicker value={value} companies={companies} onChange={setValue} onAdd={onAdd} />;
+}
+
 function Card({ label, value, hint }: { label: string; value: string; hint: string }) {
   return (
     <div className="rounded-2xl bg-white px-5 py-4 ring-1 ring-slate-200/80">
@@ -240,8 +267,10 @@ function ProjectBooks({
   payouts,
   overhead,
   settings,
+  companies,
   busy,
   onSelect,
+  onAddCompany,
   onSave,
 }: {
   project: CmsProject;
@@ -250,8 +279,10 @@ function ProjectBooks({
   payouts: CmsPayout[];
   overhead: CmsOverhead[];
   settings: TreasurySettings;
+  companies: string[];
   busy: boolean;
   onSelect: (id: string) => void;
+  onAddCompany: (name: string) => void;
   onSave: (body: Record<string, unknown>) => Promise<boolean>;
 }) {
   const books = projectBooks(project, payouts, overhead, settings);
@@ -309,10 +340,12 @@ function ProjectBooks({
         }}
       >
         <h2 className="font-display text-lg font-semibold text-slate-950 sm:col-span-2">{project.title}</h2>
-        <label className="text-sm text-slate-600">
-          Client
-          <input name="company" defaultValue={project.company ?? ""} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-900" />
-        </label>
+        <ProjectCompany
+          key={`${project.id}-${project.updatedAt}`}
+          company={project.company ?? ""}
+          companies={companies}
+          onAdd={onAddCompany}
+        />
         <label className="text-sm text-slate-600">
           Billing
           <select name="billing" defaultValue={project.billing ?? "once"} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-900">
@@ -376,17 +409,30 @@ function ProjectBooks({
 function Collections({
   projects,
   settings,
+  companies,
   busy,
   onSave,
 }: {
   projects: CmsProject[];
   settings: TreasurySettings;
+  companies: string[];
   busy: boolean;
   onSave: (body: Record<string, unknown>) => Promise<boolean>;
 }) {
-  const rows = projects.flatMap((project) =>
-    (project.receipts ?? []).map((receipt) => ({ ...receipt, projectId: project.id, title: project.title })),
-  );
+  const [company, setCompany] = useState("");
+  const rows = projects
+    .flatMap((project) =>
+      (project.receipts ?? []).map((receipt) => ({
+        ...receipt,
+        projectId: project.id,
+        title: project.title,
+        company: cleanCompany(project.company),
+      })),
+    )
+    .filter((row) => !company || row.company.toLowerCase() === company.toLowerCase())
+    .sort((a, b) => b.date.localeCompare(a.date) || a.title.localeCompare(b.title));
+  const months = incomeByMonth(projects, settings, company);
+  const total = months.reduce((sum, row) => sum + row.value, 0);
   return (
     <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
       <form
@@ -417,32 +463,79 @@ function Collections({
         <Text name="note" label="Note" />
         <button type="submit" disabled={busy} className="rounded-full bg-emerald-500 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">Add collection</button>
       </form>
-      <div className="overflow-x-auto rounded-3xl bg-white ring-1 ring-slate-200/80">
-        <table className="w-full min-w-[640px] text-sm">
-          <thead className="text-left text-slate-500">
-            <tr>
-              {["Date", "Project", "Method", "Amount", "In taka", ""].map((heading) => (
-                <th key={heading} className="px-4 py-3 font-semibold">{heading}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.length === 0 ? (
-              <tr><td colSpan={6} className="px-4 py-6 text-slate-500">No collections yet.</td></tr>
-            ) : rows.map((row) => (
-              <tr key={row.id} className="border-t border-slate-100">
-                <td className="px-4 py-3">{row.date}</td>
-                <td className="px-4 py-3">{row.title}</td>
-                <td className="px-4 py-3">{row.method || "—"}</td>
-                <td className="px-4 py-3">{row.amount} {row.currency ?? "USD"}</td>
-                <td className="px-4 py-3">{taka(toBdt(row.amount, row.currency, settings))}</td>
-                <td className="px-4 py-3">
-                  <button type="button" disabled={busy} onClick={() => void onSave({ kind: "receipt", action: "delete", projectId: row.projectId, id: row.id })} className="text-rose-600">Remove</button>
-                </td>
-              </tr>
+      <div className="space-y-4">
+        <section className="rounded-3xl bg-white p-5 ring-1 ring-slate-200/80">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">Total income</p>
+              <p className="mt-1 font-display text-3xl font-bold text-slate-950">{taka(total)}</p>
+              <p className="mt-1 text-sm text-slate-500">{company || "All companies"}</p>
+            </div>
+            <label className="text-sm text-slate-600">
+              Company
+              <select
+                value={company}
+                onChange={(event) => setCompany(event.target.value)}
+                className="mt-1 block w-56 rounded-xl border border-slate-200 px-3 py-2 text-slate-900"
+              >
+                <option value="">All companies</option>
+                {companies.map((item) => (
+                  <option key={item} value={item}>{item}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <h3 className="mt-5 text-sm font-semibold text-slate-900">Month-wise income</h3>
+          <ul className="mt-2 divide-y divide-slate-100">
+            {months.length === 0 ? (
+              <li className="py-3 text-sm text-slate-500">No collections for this view yet.</li>
+            ) : months.map((row) => (
+              <li key={row.month} className="flex items-center justify-between py-2 text-sm">
+                <span className="text-slate-600">{row.label}</span>
+                <span className="font-semibold text-slate-950">{taka(row.value)}</span>
+              </li>
             ))}
-          </tbody>
-        </table>
+          </ul>
+        </section>
+        <div className="overflow-x-auto rounded-3xl bg-white ring-1 ring-slate-200/80">
+          <table className="w-full min-w-[640px] text-sm">
+            <thead className="text-left text-slate-500">
+              <tr>
+                {["Date", "Project", "Method", "Amount", "In taka", ""].map((heading) => (
+                  <th key={heading} className="px-4 py-3 font-semibold">{heading}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.length === 0 ? (
+                <tr><td colSpan={6} className="px-4 py-6 text-slate-500">No collections yet.</td></tr>
+              ) : rows.map((row) => (
+                <tr key={row.id} className="border-t border-slate-100">
+                  <td className="px-4 py-3">{row.date}</td>
+                  <td className="px-4 py-3">
+                    {row.title}
+                    <p className="text-xs text-slate-500">{row.company || "No company"}</p>
+                  </td>
+                  <td className="px-4 py-3">{row.method || "—"}</td>
+                  <td className="px-4 py-3">{row.amount} {row.currency ?? "USD"}</td>
+                  <td className="px-4 py-3">{taka(toBdt(row.amount, row.currency, settings))}</td>
+                  <td className="px-4 py-3">
+                    <button type="button" disabled={busy} onClick={() => void onSave({ kind: "receipt", action: "delete", projectId: row.projectId, id: row.id })} className="text-rose-600">Remove</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+            {rows.length > 0 ? (
+              <tfoot>
+                <tr className="border-t border-slate-200 font-semibold text-slate-950">
+                  <td className="px-4 py-3" colSpan={4}>Total income</td>
+                  <td className="px-4 py-3">{taka(total)}</td>
+                  <td />
+                </tr>
+              </tfoot>
+            ) : null}
+          </table>
+        </div>
       </div>
     </div>
   );
@@ -474,10 +567,25 @@ function Payouts({
             },
             { owed: 0, paid: 0 },
           );
+          const lines = projects
+            .map((project) => ({ project, ...memberDueBdt(project, person.id, payouts, settings) }))
+            .filter((row) => row.percent > 0 || row.paid > 0);
           return (
             <div key={person.id} className="rounded-2xl bg-white px-4 py-3 ring-1 ring-slate-200/80">
               <p className="font-medium text-slate-950">{person.name}</p>
               <p className="text-sm text-slate-500">Payable {taka(due.owed)} · paid {taka(due.paid)} · left {taka(Math.max(0, due.owed - due.paid))}</p>
+              {lines.length > 0 ? (
+                <ul className="mt-2 space-y-1 text-sm">
+                  {lines.map((row) => (
+                    <li key={row.project.id} className="text-slate-600">
+                      <span className="font-medium text-slate-800">{row.project.title}</span>
+                      {" · "}payable {taka(row.owed)} · paid {taka(row.paid)} · left {taka(row.remaining)}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-2 text-sm text-slate-400">No project share yet.</p>
+              )}
               <form
                 className="mt-2 flex items-center gap-2 text-sm"
                 onSubmit={(event) => {

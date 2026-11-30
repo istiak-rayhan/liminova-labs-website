@@ -1,11 +1,11 @@
 import type { CmsStore, LeadStage, ProjectStatus } from "@/lib/cms-types";
 import {
-  finalizedUsd,
-  incomeBetween,
-  investmentTotal,
+  cleanCompany,
+  incomeBetweenBdt,
   monthStart,
-  receivedUsd,
+  projectBooks,
   todayInDhaka,
+  toBdt,
   treasuryOf,
   weekStart,
 } from "@/lib/finance";
@@ -47,18 +47,23 @@ export function buildReport(store: CmsStore, now = Date.now()) {
   const openProjects = projects.filter((project) => project.status !== "completed");
   const today = todayInDhaka(new Date(now));
   const rates = treasuryOf(store);
+  const payouts = store.payouts ?? [];
+  const overhead = store.overhead ?? [];
   const projectMoney = projects
     .map((project) => {
-      const finalized = finalizedUsd(project, rates);
-      const received = receivedUsd(project, rates);
+      const books = projectBooks(project, payouts, overhead, rates);
+      const finalized = books.contract;
+      const received = books.collected;
+      const spent = books.costs + books.paidOut;
       return {
         id: project.id,
         title: project.title,
-        company: project.company?.trim() || "—",
+        company: cleanCompany(project.company) || "—",
         status: project.status,
         onSite: project.published,
         finalized,
         received,
+        spent,
         remaining: Math.max(0, finalized - received),
       };
     })
@@ -68,12 +73,26 @@ export function buildReport(store: CmsStore, now = Date.now()) {
   const pipelineRemaining = projectMoney
     .filter((row) => row.status !== "completed")
     .reduce((sum, row) => sum + row.remaining, 0);
-  const invested = investmentTotal(store.investments ?? []);
+  const invested = (store.investments ?? []).reduce((sum, item) => sum + toBdt(item.amount, "USD", rates), 0);
   const sectionTotals = new Map<string, number>();
   for (const item of store.investments ?? []) {
     const key = item.section.trim() || "Other";
-    sectionTotals.set(key, (sectionTotals.get(key) ?? 0) + (Number(item.amount) || 0));
+    sectionTotals.set(key, (sectionTotals.get(key) ?? 0) + toBdt(item.amount, "USD", rates));
   }
+  const companyTotals = new Map<string, { company: string; projects: number; received: number; spent: number; remaining: number }>();
+  for (const row of projectMoney) {
+    const company = row.company === "—" ? "No company" : row.company;
+    const key = company.toLowerCase();
+    const current = companyTotals.get(key) ?? { company, projects: 0, received: 0, spent: 0, remaining: 0 };
+    current.projects += 1;
+    current.received += row.received;
+    current.spent += row.spent;
+    current.remaining += row.remaining;
+    companyTotals.set(key, current);
+  }
+  const byCompany = [...companyTotals.values()].sort(
+    (a, b) => b.received - a.received || a.company.localeCompare(b.company),
+  );
 
   const byStatus = {
     pipeline: projects.filter((project) => project.status === "pipeline").length,
@@ -121,14 +140,15 @@ export function buildReport(store: CmsStore, now = Date.now()) {
     pipelineRemaining,
     earned,
     toCollect,
-    monthIncome: incomeBetween(projects, monthStart(today), today, rates),
-    weekIncome: incomeBetween(projects, weekStart(today), today, rates),
+    monthIncome: incomeBetweenBdt(projects, monthStart(today), today, rates),
+    weekIncome: incomeBetweenBdt(projects, weekStart(today), today, rates),
     invested,
     net: earned - invested,
     bySection: [...sectionTotals.entries()]
       .map(([label, amount]) => ({ label, amount }))
       .sort((a, b) => b.amount - a.amount),
     projectMoney,
+    byCompany,
     byProjectType,
     nextActions,
     openTasks,

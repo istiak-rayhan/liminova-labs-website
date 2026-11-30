@@ -398,6 +398,18 @@ export async function addPayout(input: Omit<CmsPayout, "id">) {
   return item;
 }
 
+export async function updatePayout(id: string, input: Omit<CmsPayout, "id">) {
+  const store = await getCmsStore();
+  const payouts = store.payouts ?? [];
+  const index = payouts.findIndex((item) => item.id === id);
+  if (index < 0) return null;
+  const next: CmsPayout = { ...input, id };
+  payouts[index] = next;
+  store.payouts = payouts;
+  await saveCmsStore(store);
+  return next;
+}
+
 export async function deletePayout(id: string) {
   const store = await getCmsStore();
   store.payouts = (store.payouts ?? []).filter((item) => item.id !== id);
@@ -419,10 +431,34 @@ export async function addOverhead(input: Omit<CmsOverhead, "id">) {
   return item;
 }
 
+export async function updateOverhead(id: string, input: Omit<CmsOverhead, "id">) {
+  const store = await getCmsStore();
+  const overhead = store.overhead ?? [];
+  const index = overhead.findIndex((item) => item.id === id);
+  if (index < 0) return null;
+  const next: CmsOverhead = { ...input, id };
+  overhead[index] = next;
+  store.overhead = overhead;
+  await saveCmsStore(store);
+  return next;
+}
+
 export async function deleteOverhead(id: string) {
   const store = await getCmsStore();
   store.overhead = (store.overhead ?? []).filter((item) => item.id !== id);
   await saveCmsStore(store);
+}
+
+export async function updateInvestment(id: string, input: Omit<CmsInvestment, "id">) {
+  const store = await getCmsStore();
+  const investments = store.investments ?? [];
+  const index = investments.findIndex((item) => item.id === id);
+  if (index < 0) return null;
+  const next: CmsInvestment = { ...input, id };
+  investments[index] = next;
+  store.investments = investments;
+  await saveCmsStore(store);
+  return next;
 }
 
 export async function setMemberDefaultShare(memberId: string, percent: number) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import CompanyPicker from "@/components/admin/CompanyPicker";
 import type {
@@ -13,7 +13,7 @@ import type {
   PublicTeamMember,
   TreasurySettings,
 } from "@/lib/cms-types";
-import { cleanCompany, companyNames, dueToTeam, incomeByMonth, memberDueBdt, projectBooks, taka, toBdt, treasuryPicture } from "@/lib/finance";
+import { cleanCompany, companyNames, dueToTeam, incomeByMonth, memberDueBdt, projectBooks, taka, toBdt, totalsByMonth, treasuryPicture } from "@/lib/finance";
 import BarList from "@/components/admin/BarList";
 
 const currencies: MoneyCurrency[] = ["BDT", "USD", "EUR"];
@@ -556,6 +556,19 @@ function Payouts({
   busy: boolean;
   onSave: (body: Record<string, unknown>) => Promise<boolean>;
 }) {
+  const [personId, setPersonId] = useState("");
+  const [openId, setOpenId] = useState<string | null>(null);
+  const rows = [...payouts]
+    .map((payout) => ({
+      ...payout,
+      person: team.find((item) => item.id === payout.memberId)?.name ?? "Person",
+      project: projects.find((item) => item.id === payout.projectId)?.title ?? "Project",
+      taka: toBdt(payout.amount, payout.currency, settings),
+    }))
+    .filter((row) => !personId || row.memberId === personId)
+    .sort((a, b) => b.date.localeCompare(a.date) || a.person.localeCompare(b.person));
+  const total = rows.reduce((sum, row) => sum + row.taka, 0);
+  const months = totalsByMonth(rows.map((row) => ({ date: row.date, value: row.taka })));
   return (
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -632,19 +645,114 @@ function Payouts({
         <Text name="note" label="Note" />
         <button type="submit" disabled={busy} className="w-fit rounded-full bg-emerald-500 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">Add payout</button>
       </form>
-      <ul className="divide-y divide-slate-100 rounded-3xl bg-white px-5 ring-1 ring-slate-200/80">
-        {payouts.length === 0 ? <li className="py-4 text-sm text-slate-500">No payouts yet.</li> : null}
-        {payouts.map((payout) => {
-          const person = team.find((item) => item.id === payout.memberId)?.name ?? "Person";
-          const project = projects.find((item) => item.id === payout.projectId)?.title ?? "Project";
-          return (
-            <li key={payout.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
-              <span>{payout.date} · {person} · {project} · {payout.amount} {payout.currency ?? "USD"} · {taka(toBdt(payout.amount, payout.currency, settings))}</span>
-              <button type="button" disabled={busy} onClick={() => void onSave({ kind: "payout", action: "delete", id: payout.id })} className="text-rose-600">Remove</button>
+      <section className="rounded-3xl bg-white p-5 ring-1 ring-slate-200/80">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">Total payouts</p>
+            <p className="mt-1 font-display text-3xl font-bold text-slate-950">{taka(total)}</p>
+            <p className="mt-1 text-sm text-slate-500">{personId ? team.find((item) => item.id === personId)?.name : "All people"}</p>
+          </div>
+          <label className="text-sm text-slate-600">
+            Person
+            <select value={personId} onChange={(event) => setPersonId(event.target.value)} className="mt-1 block w-56 rounded-xl border border-slate-200 px-3 py-2 text-slate-900">
+              <option value="">All people</option>
+              {team.map((person) => (
+                <option key={person.id} value={person.id}>{person.name}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <h3 className="mt-5 text-sm font-semibold text-slate-900">Month-wise payouts</h3>
+        <ul className="mt-2 divide-y divide-slate-100">
+          {months.length === 0 ? (
+            <li className="py-3 text-sm text-slate-500">No payouts for this view yet.</li>
+          ) : months.map((row) => (
+            <li key={row.month} className="flex items-center justify-between py-2 text-sm">
+              <span className="text-slate-600">{row.label}</span>
+              <span className="font-semibold text-slate-950">{taka(row.value)}</span>
             </li>
-          );
-        })}
-      </ul>
+          ))}
+        </ul>
+      </section>
+      <div className="overflow-x-auto rounded-3xl bg-white ring-1 ring-slate-200/80">
+        <table className="w-full min-w-[760px] text-sm">
+          <thead className="text-left text-slate-500">
+            <tr>
+              {["Date", "Person", "Project", "Method", "Amount", "In taka", ""].map((heading) => (
+                <th key={heading} className="px-4 py-3 font-semibold">{heading}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.length === 0 ? (
+              <tr><td colSpan={7} className="px-4 py-6 text-slate-500">No payouts yet.</td></tr>
+            ) : rows.map((row) => (
+              <Fragment key={row.id}>
+                <tr className="border-t border-slate-100">
+                  <td className="px-4 py-3">{row.date}</td>
+                  <td className="px-4 py-3">{row.person}</td>
+                  <td className="px-4 py-3">{row.project}</td>
+                  <td className="px-4 py-3">{row.method || "—"}</td>
+                  <td className="px-4 py-3">{row.amount} {row.currency ?? "USD"}</td>
+                  <td className="px-4 py-3">{taka(row.taka)}</td>
+                  <td className="px-4 py-3">
+                    <button type="button" onClick={() => setOpenId(openId === row.id ? null : row.id)} className="font-semibold text-emerald-700">
+                      {openId === row.id ? "Hide" : "Details"}
+                    </button>
+                  </td>
+                </tr>
+                {openId === row.id ? (
+                  <tr className="border-t border-slate-100 bg-slate-50">
+                    <td colSpan={7} className="px-4 py-4">
+                      <form
+                        className="grid gap-3 sm:grid-cols-3"
+                        onSubmit={async (event) => {
+                          event.preventDefault();
+                          const data = new FormData(event.currentTarget);
+                          const ok = await onSave({
+                            kind: "payout",
+                            action: "update",
+                            id: row.id,
+                            projectId: String(data.get("projectId") ?? ""),
+                            memberId: String(data.get("memberId") ?? ""),
+                            date: String(data.get("date") ?? ""),
+                            method: String(data.get("method") ?? ""),
+                            currency: String(data.get("currency") ?? "BDT"),
+                            amount: Number(data.get("amount") ?? 0),
+                            note: String(data.get("note") ?? ""),
+                          });
+                          if (ok) setOpenId(null);
+                        }}
+                      >
+                        <Select name="memberId" label="Person" options={team.map((person) => ({ value: person.id, label: person.name }))} defaultValue={row.memberId} />
+                        <Select name="projectId" label="Project" options={projects.map((project) => ({ value: project.id, label: project.title }))} defaultValue={row.projectId} />
+                        <Text name="date" label="Date" type="date" defaultValue={row.date} />
+                        <Select name="method" label="Method" options={methods.map((item) => ({ value: item, label: item }))} defaultValue={row.method || "Bank"} />
+                        <Select name="currency" label="Currency" options={currencies.map((item) => ({ value: item, label: item }))} defaultValue={row.currency ?? "BDT"} />
+                        <Text name="amount" label="Amount" type="number" defaultValue={String(row.amount)} />
+                        <Text name="note" label="Note" defaultValue={row.note} />
+                        <div className="flex items-center gap-4">
+                          <button type="submit" disabled={busy} className="rounded-full bg-emerald-500 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">Save</button>
+                          <button type="button" disabled={busy} onClick={() => void onSave({ kind: "payout", action: "delete", id: row.id })} className="text-sm font-semibold text-rose-600">Remove</button>
+                        </div>
+                      </form>
+                    </td>
+                  </tr>
+                ) : null}
+              </Fragment>
+            ))}
+          </tbody>
+          {rows.length > 0 ? (
+            <tfoot>
+              <tr className="border-t border-slate-200 font-semibold text-slate-950">
+                <td className="px-4 py-3" colSpan={5}>Total payouts</td>
+                <td className="px-4 py-3">{taka(total)}</td>
+                <td />
+              </tr>
+            </tfoot>
+          ) : null}
+        </table>
+      </div>
     </div>
   );
 }
@@ -664,7 +772,39 @@ function Costs({
   busy: boolean;
   onSave: (body: Record<string, unknown>) => Promise<boolean>;
 }) {
+  const [projectFilter, setProjectFilter] = useState("");
+  const [openId, setOpenId] = useState<string | null>(null);
   const monthly = overhead.filter((item) => item.cycle === "monthly" && item.active).reduce((sum, item) => sum + toBdt(item.amount, item.currency, settings), 0);
+  const rows = [
+    ...overhead.map((item) => ({
+      id: item.id,
+      kind: "overhead" as const,
+      date: item.date,
+      name: item.name,
+      detail: `${item.category} · ${item.cycle === "monthly" ? "Monthly" : "One time"}${item.active ? "" : " · paused"}`,
+      projectId: item.projectId,
+      project: projects.find((project) => project.id === item.projectId)?.title ?? "Shared",
+      amountLabel: `${item.amount} ${item.currency}`,
+      taka: toBdt(item.amount, item.currency, settings),
+      item,
+    })),
+    ...investments.map((item) => ({
+      id: item.id,
+      kind: "investment" as const,
+      date: item.date,
+      name: item.section,
+      detail: "Earlier spend",
+      projectId: "",
+      project: "Shared",
+      amountLabel: `${item.amount} USD`,
+      taka: toBdt(item.amount, "USD", settings),
+      item,
+    })),
+  ]
+    .filter((row) => !projectFilter || (projectFilter === "shared" ? !row.projectId : row.projectId === projectFilter))
+    .sort((a, b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name));
+  const total = rows.reduce((sum, row) => sum + row.taka, 0);
+  const months = totalsByMonth(rows.map((row) => ({ date: row.date, value: row.taka })));
   return (
     <div className="space-y-4">
       <p className="text-sm text-slate-500">Active monthly overhead is {taka(monthly)}. A one-time cost counts in the month of its date.</p>
@@ -701,21 +841,148 @@ function Costs({
         <Text name="note" label="Note" />
         <button type="submit" disabled={busy} className="w-fit rounded-full bg-emerald-500 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">Add cost</button>
       </form>
-      <ul className="divide-y divide-slate-100 rounded-3xl bg-white px-5 ring-1 ring-slate-200/80">
-        {overhead.map((item) => (
-          <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
-            <span>{item.name} · {item.category} · {item.cycle} · {item.amount} {item.currency} · {taka(toBdt(item.amount, item.currency, settings))}{item.active ? "" : " · paused"}</span>
-            <button type="button" disabled={busy} onClick={() => void onSave({ kind: "overhead", action: "delete", id: item.id })} className="text-rose-600">Remove</button>
-          </li>
-        ))}
-        {investments.map((item) => (
-          <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
-            <span>{item.date} · {item.section} · {item.amount} USD · {taka(toBdt(item.amount, "USD", settings))} · earlier investment</span>
-            <button type="button" disabled={busy} onClick={() => void onSave({ kind: "investment", action: "delete", id: item.id })} className="text-rose-600">Remove</button>
-          </li>
-        ))}
-        {overhead.length === 0 && investments.length === 0 ? <li className="py-4 text-slate-500">No costs yet.</li> : null}
-      </ul>
+      <section className="rounded-3xl bg-white p-5 ring-1 ring-slate-200/80">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">Total costs</p>
+            <p className="mt-1 font-display text-3xl font-bold text-slate-950">{taka(total)}</p>
+            <p className="mt-1 text-sm text-slate-500">Each logged cost once, in taka. A monthly cost is its rate.</p>
+          </div>
+          <label className="text-sm text-slate-600">
+            Project
+            <select value={projectFilter} onChange={(event) => setProjectFilter(event.target.value)} className="mt-1 block w-56 rounded-xl border border-slate-200 px-3 py-2 text-slate-900">
+              <option value="">All projects</option>
+              <option value="shared">Shared</option>
+              {projects.map((project) => (
+                <option key={project.id} value={project.id}>{project.title}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <h3 className="mt-5 text-sm font-semibold text-slate-900">Month-wise costs</h3>
+        <ul className="mt-2 divide-y divide-slate-100">
+          {months.length === 0 ? (
+            <li className="py-3 text-sm text-slate-500">No costs for this view yet.</li>
+          ) : months.map((row) => (
+            <li key={row.month} className="flex items-center justify-between py-2 text-sm">
+              <span className="text-slate-600">{row.label}</span>
+              <span className="font-semibold text-slate-950">{taka(row.value)}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <div className="overflow-x-auto rounded-3xl bg-white ring-1 ring-slate-200/80">
+        <table className="w-full min-w-[760px] text-sm">
+          <thead className="text-left text-slate-500">
+            <tr>
+              {["Date", "Name", "Detail", "Project", "Amount", "In taka", ""].map((heading) => (
+                <th key={heading} className="px-4 py-3 font-semibold">{heading}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.length === 0 ? (
+              <tr><td colSpan={7} className="px-4 py-6 text-slate-500">No costs yet.</td></tr>
+            ) : rows.map((row) => (
+              <Fragment key={row.id}>
+                <tr className="border-t border-slate-100">
+                  <td className="px-4 py-3">{row.date}</td>
+                  <td className="px-4 py-3">{row.name}</td>
+                  <td className="px-4 py-3">{row.detail}</td>
+                  <td className="px-4 py-3">{row.project}</td>
+                  <td className="px-4 py-3">{row.amountLabel}</td>
+                  <td className="px-4 py-3">{taka(row.taka)}</td>
+                  <td className="px-4 py-3">
+                    <button type="button" onClick={() => setOpenId(openId === row.id ? null : row.id)} className="font-semibold text-emerald-700">
+                      {openId === row.id ? "Hide" : "Details"}
+                    </button>
+                  </td>
+                </tr>
+                {openId === row.id ? (
+                  <tr className="border-t border-slate-100 bg-slate-50">
+                    <td colSpan={7} className="px-4 py-4">
+                      {row.kind === "overhead" ? (
+                        <form
+                          className="grid gap-3 sm:grid-cols-3"
+                          onSubmit={async (event) => {
+                            event.preventDefault();
+                            const data = new FormData(event.currentTarget);
+                            const ok = await onSave({
+                              kind: "overhead",
+                              action: "update",
+                              id: row.item.id,
+                              name: String(data.get("name") ?? ""),
+                              category: String(data.get("category") ?? "Other"),
+                              cycle: String(data.get("cycle") ?? "monthly"),
+                              currency: String(data.get("currency") ?? "USD"),
+                              amount: Number(data.get("amount") ?? 0),
+                              date: String(data.get("date") ?? ""),
+                              projectId: String(data.get("projectId") ?? ""),
+                              note: String(data.get("note") ?? ""),
+                              active: data.get("active") === "yes",
+                            });
+                            if (ok) setOpenId(null);
+                          }}
+                        >
+                          <Text name="name" label="Name" defaultValue={row.item.name} />
+                          <Select name="category" label="Category" options={categories.map((item) => ({ value: item, label: item }))} defaultValue={row.item.category} />
+                          <Select name="cycle" label="Cycle" options={[{ value: "monthly", label: "Monthly" }, { value: "once", label: "One time" }]} defaultValue={row.item.cycle} />
+                          <Select name="currency" label="Currency" options={currencies.map((item) => ({ value: item, label: item }))} defaultValue={row.item.currency} />
+                          <Text name="amount" label="Amount" type="number" defaultValue={String(row.item.amount)} />
+                          <Text name="date" label="Date" type="date" defaultValue={row.item.date} />
+                          <Select name="projectId" label="Project" options={[{ value: "", label: "Shared" }, ...projects.map((project) => ({ value: project.id, label: project.title }))]} defaultValue={row.item.projectId} />
+                          <Select name="active" label="Active" options={[{ value: "yes", label: "Yes" }, { value: "no", label: "Paused" }]} defaultValue={row.item.active ? "yes" : "no"} />
+                          <Text name="note" label="Note" defaultValue={row.item.note} />
+                          <div className="flex items-center gap-4">
+                            <button type="submit" disabled={busy} className="rounded-full bg-emerald-500 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">Save</button>
+                            <button type="button" disabled={busy} onClick={() => void onSave({ kind: "overhead", action: "delete", id: row.item.id })} className="text-sm font-semibold text-rose-600">Remove</button>
+                          </div>
+                        </form>
+                      ) : (
+                        <form
+                          className="grid gap-3 sm:grid-cols-3"
+                          onSubmit={async (event) => {
+                            event.preventDefault();
+                            const data = new FormData(event.currentTarget);
+                            const ok = await onSave({
+                              kind: "investment",
+                              action: "update",
+                              id: row.item.id,
+                              section: String(data.get("section") ?? ""),
+                              amount: Number(data.get("amount") ?? 0),
+                              date: String(data.get("date") ?? ""),
+                              note: String(data.get("note") ?? ""),
+                            });
+                            if (ok) setOpenId(null);
+                          }}
+                        >
+                          <Text name="section" label="Name" defaultValue={row.item.section} />
+                          <Text name="amount" label="Amount in USD" type="number" defaultValue={String(row.item.amount)} />
+                          <Text name="date" label="Date" type="date" defaultValue={row.item.date} />
+                          <Text name="note" label="Note" defaultValue={row.item.note} />
+                          <div className="flex items-center gap-4">
+                            <button type="submit" disabled={busy} className="rounded-full bg-emerald-500 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">Save</button>
+                            <button type="button" disabled={busy} onClick={() => void onSave({ kind: "investment", action: "delete", id: row.item.id })} className="text-sm font-semibold text-rose-600">Remove</button>
+                          </div>
+                        </form>
+                      )}
+                    </td>
+                  </tr>
+                ) : null}
+              </Fragment>
+            ))}
+          </tbody>
+          {rows.length > 0 ? (
+            <tfoot>
+              <tr className="border-t border-slate-200 font-semibold text-slate-950">
+                <td className="px-4 py-3" colSpan={5}>Total costs</td>
+                <td className="px-4 py-3">{taka(total)}</td>
+                <td />
+              </tr>
+            </tfoot>
+          ) : null}
+        </table>
+      </div>
     </div>
   );
 }
@@ -762,16 +1029,16 @@ function Text({ name, label, type = "text", defaultValue }: { name: string; labe
   return (
     <label className="block text-sm text-slate-600">
       {label}
-      <input name={name} type={type} step={type === "number" ? "0.01" : undefined} min={type === "number" ? "0" : undefined} defaultValue={defaultValue} required={type !== "text" || name === "name"} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-900" />
+      <input name={name} type={type} step={type === "number" ? "0.01" : undefined} min={type === "number" ? "0" : undefined} defaultValue={defaultValue} required={type !== "text" || name === "name" || name === "section"} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-900" />
     </label>
   );
 }
 
-function Select({ name, label, options }: { name: string; label: string; options: { value: string; label: string }[] }) {
+function Select({ name, label, options, defaultValue }: { name: string; label: string; options: { value: string; label: string }[]; defaultValue?: string }) {
   return (
     <label className="block text-sm text-slate-600">
       {label}
-      <select name={name} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-900">
+      <select name={name} defaultValue={defaultValue} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-900">
         {options.map((option) => (
           <option key={option.value || "none"} value={option.value}>{option.label}</option>
         ))}

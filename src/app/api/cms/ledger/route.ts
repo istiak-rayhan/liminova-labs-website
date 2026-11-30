@@ -15,9 +15,12 @@ import {
   setMemberDefaultShare,
   setProjectShare,
   toPublicTeamMember,
+  updateInvestment,
+  updateOverhead,
+  updatePayout,
   updateProjectBooks,
 } from "@/lib/cms";
-import type { MoneyCurrency, OverheadCategory, TreasurySettings } from "@/lib/cms-types";
+import type { CmsStore, MoneyCurrency, OverheadCategory, TreasurySettings } from "@/lib/cms-types";
 import { memberDueBdt, toBdt, treasuryOf } from "@/lib/finance";
 
 const currencies = new Set<MoneyCurrency>(["BDT", "USD", "EUR"]);
@@ -42,6 +45,25 @@ function dateOf(value: unknown) {
 
 function currencyOf(value: unknown): MoneyCurrency {
   return typeof value === "string" && currencies.has(value as MoneyCurrency) ? (value as MoneyCurrency) : "USD";
+}
+
+function noteOf(value: unknown) {
+  return typeof value === "string" ? value.trim().slice(0, 240) : "";
+}
+
+function methodOf(value: unknown) {
+  return typeof value === "string" ? value.trim().slice(0, 40) : "";
+}
+
+function payoutLimit(store: CmsStore, projectId: string, memberId: string, amount: number, currency: MoneyCurrency, ignoreId?: string) {
+  const project = store.projects.find((item) => item.id === projectId);
+  if (!project) return "Project not found.";
+  const rates = treasuryOf(store);
+  const payouts = (store.payouts ?? []).filter((item) => item.id !== ignoreId);
+  const due = memberDueBdt(project, memberId, payouts, rates);
+  if (due.percent <= 0) return "This person has no share on that project.";
+  if (toBdt(amount, currency, rates) > due.remaining + 1) return "Amount is higher than what is still due.";
+  return null;
 }
 
 async function snapshot() {
@@ -168,33 +190,69 @@ export async function POST(request: Request) {
         date,
         note: typeof body.note === "string" ? body.note.trim().slice(0, 240) : "",
       });
-    } else if (kind === "payout" && action === "add") {
+    } else if (kind === "payout" && (action === "add" || action === "update")) {
       const amount = positiveAmount(body.amount);
       const date = dateOf(body.date);
       if (typeof body.projectId !== "string" || typeof body.memberId !== "string" || !amount || !date) {
         return NextResponse.json({ error: "Project, person, amount, and date are required." }, { status: 400 });
       }
+      if (action === "update" && typeof body.id !== "string") {
+        return NextResponse.json({ error: "Missing payout." }, { status: 400 });
+      }
       const store = await getCmsStore();
-      const project = store.projects.find((item) => item.id === body.projectId);
-      if (!project) return NextResponse.json({ error: "Project not found." }, { status: 404 });
-      const rates = treasuryOf(store);
-      const due = memberDueBdt(project, body.memberId, store.payouts ?? [], rates);
-      if (due.percent <= 0) {
-        return NextResponse.json({ error: "This person has no share on that project." }, { status: 400 });
-      }
-      const paying = toBdt(amount, currencyOf(body.currency), rates);
-      if (paying > due.remaining + 1) {
-        return NextResponse.json({ error: "Amount is higher than what is still due." }, { status: 400 });
-      }
-      await addPayout({
+      const limit = payoutLimit(store, body.projectId, body.memberId, amount, currencyOf(body.currency), action === "update" ? body.id as string : undefined);
+      if (limit === "Project not found.") return NextResponse.json({ error: limit }, { status: 404 });
+      if (limit) return NextResponse.json({ error: limit }, { status: 400 });
+      const input = {
         projectId: body.projectId,
         memberId: body.memberId,
         amount,
         date,
         currency: currencyOf(body.currency),
-        method: typeof body.method === "string" ? body.method.trim().slice(0, 40) : "",
-        note: typeof body.note === "string" ? body.note.trim().slice(0, 240) : "",
+        method: methodOf(body.method),
+        note: noteOf(body.note),
+      };
+      if (action === "update") {
+        const saved = await updatePayout(body.id as string, input);
+        if (!saved) return NextResponse.json({ error: "Payout not found." }, { status: 404 });
+      } else {
+        await addPayout(input);
+      }
+    } else if (kind === "overhead" && action === "update" && typeof body.id === "string") {
+      const name = typeof body.name === "string" ? body.name.trim().slice(0, 120) : "";
+      const amount = positiveAmount(body.amount);
+      const date = dateOf(body.date);
+      const category = categories.has(body.category as OverheadCategory) ? (body.category as OverheadCategory) : null;
+      const cycle = body.cycle === "monthly" || body.cycle === "once" ? body.cycle : null;
+      if (!name || !amount || !date || !category || !cycle) {
+        return NextResponse.json({ error: "Name, category, amount, and date are required." }, { status: 400 });
+      }
+      const saved = await updateOverhead(body.id, {
+        name,
+        category,
+        cycle,
+        currency: currencyOf(body.currency),
+        amount,
+        date,
+        projectId: typeof body.projectId === "string" ? body.projectId : "",
+        active: body.active !== false,
+        note: noteOf(body.note),
       });
+      if (!saved) return NextResponse.json({ error: "Cost not found." }, { status: 404 });
+    } else if (kind === "investment" && action === "update" && typeof body.id === "string") {
+      const section = typeof body.section === "string" ? body.section.trim() : "";
+      const amount = positiveAmount(body.amount);
+      const date = dateOf(body.date);
+      if (!section || !amount || !date) {
+        return NextResponse.json({ error: "Section, amount, and date are required." }, { status: 400 });
+      }
+      const saved = await updateInvestment(body.id, {
+        section: section.slice(0, 80),
+        amount,
+        date,
+        note: noteOf(body.note),
+      });
+      if (!saved) return NextResponse.json({ error: "Cost not found." }, { status: 404 });
     } else {
       return NextResponse.json({ error: "Unknown ledger action." }, { status: 400 });
     }

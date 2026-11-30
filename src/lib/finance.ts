@@ -169,6 +169,18 @@ export function companyNames(projects: { company?: string }[]) {
   return [...seen.values()].sort((a, b) => a.localeCompare(b));
 }
 
+export function totalsByMonth(rows: { date: string; value: number }[]) {
+  const buckets = new Map<string, number>();
+  for (const row of rows) {
+    const month = row.date.slice(0, 7);
+    if (!/^\d{4}-\d{2}$/.test(month)) continue;
+    buckets.set(month, (buckets.get(month) ?? 0) + row.value);
+  }
+  return [...buckets.entries()]
+    .sort((a, b) => b[0].localeCompare(a[0]))
+    .map(([month, value]) => ({ month, label: monthLabel(month), value }));
+}
+
 export function monthLabel(month: string) {
   const [year, mon] = month.split("-").map(Number);
   if (!year || !mon) return month;

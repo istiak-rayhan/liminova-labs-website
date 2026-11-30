@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getCmsStore } from "@/lib/cms";
-import { money } from "@/lib/finance";
+import { taka } from "@/lib/finance";
 import { requireArea } from "@/lib/guard";
 import { buildReport, leadStages, statusLabels } from "@/lib/report";
 
@@ -16,15 +16,15 @@ export default async function AdminReportsPage() {
       <div>
         <h1 className="font-display text-3xl font-semibold text-slate-900">Business report</h1>
         <p className="text-slate-500 mt-1">
-          Counts come from briefs stored in this dashboard and projects you track. Nothing here is estimated.
+          Counts come from briefs stored in this dashboard and projects you track. Money is in taka at the treasury rates.
         </p>
       </div>
 
       <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <Stat label="Earned so far" value={money(report.earned)} hint="Receipts recorded on projects" />
-        <Stat label="This month" value={money(report.monthIncome)} hint="Receipts dated this month, Dhaka time" />
-        <Stat label="Last 7 days" value={money(report.weekIncome)} hint="Receipts from the last 7 days" />
-        <Stat label="Still in the pipeline" value={money(report.pipelineRemaining)} hint="Remaining on work that is not completed" />
+        <Stat label="Earned so far" value={taka(report.earned)} hint="Receipts recorded on projects, in taka" />
+        <Stat label="This month" value={taka(report.monthIncome)} hint="Receipts dated this month, Dhaka time" />
+        <Stat label="Last 7 days" value={taka(report.weekIncome)} hint="Receipts from the last 7 days" />
+        <Stat label="Still in the pipeline" value={taka(report.pipelineRemaining)} hint="Remaining on work that is not completed" />
         <Stat label="Briefs, last 30 days" value={String(report.last30)} hint={`${report.prev30} in the 30 days before`} />
         <Stat
           label="Win rate"
@@ -32,7 +32,7 @@ export default async function AdminReportsPage() {
           hint="Won divided by won + lost"
         />
         <Stat label="Shown on the website" value={String(report.published)} hint="Projects with showcase turned on" />
-        <Stat label="Still to collect" value={money(report.toCollect)} hint="Finalized value minus receipts, all projects" />
+        <Stat label="Still to collect" value={taka(report.toCollect)} hint="Contract value minus receipts, all projects" />
       </div>
 
       <section className="rounded-2xl bg-white border border-slate-200 p-6 overflow-x-auto">
@@ -45,6 +45,7 @@ export default async function AdminReportsPage() {
               <th className="py-2 pr-3 font-semibold">Status</th>
               <th className="py-2 pr-3 font-semibold">Finalized</th>
               <th className="py-2 pr-3 font-semibold">Received</th>
+              <th className="py-2 pr-3 font-semibold">Spent</th>
               <th className="py-2 font-semibold">Remaining</th>
             </tr>
           </thead>
@@ -54,9 +55,38 @@ export default async function AdminReportsPage() {
                 <td className="py-3 pr-3 font-medium text-slate-900">{row.title}</td>
                 <td className="py-3 pr-3 text-slate-600">{row.company}</td>
                 <td className="py-3 pr-3">{statusLabels[row.status]}</td>
-                <td className="py-3 pr-3">{money(row.finalized)}</td>
-                <td className="py-3 pr-3">{money(row.received)}</td>
-                <td className="py-3">{money(row.remaining)}</td>
+                <td className="py-3 pr-3">{taka(row.finalized)}</td>
+                <td className="py-3 pr-3">{taka(row.received)}</td>
+                <td className="py-3 pr-3">{taka(row.spent)}</td>
+                <td className="py-3">{taka(row.remaining)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="mt-3 text-xs text-slate-500">Spent is project costs plus payouts.</p>
+      </section>
+
+      <section className="rounded-2xl bg-white border border-slate-200 p-6 overflow-x-auto">
+        <h2 className="font-semibold text-slate-900 mb-1">Income by company</h2>
+        <p className="text-sm text-slate-500 mb-4">Collected money grouped by the company on each project.</p>
+        <table className="w-full text-sm">
+          <thead className="text-left text-slate-500">
+            <tr>
+              <th className="py-2 pr-3 font-semibold">Company</th>
+              <th className="py-2 pr-3 font-semibold">Projects</th>
+              <th className="py-2 pr-3 font-semibold">Collected</th>
+              <th className="py-2 pr-3 font-semibold">Spent</th>
+              <th className="py-2 font-semibold">Still to collect</th>
+            </tr>
+          </thead>
+          <tbody>
+            {report.byCompany.map((row) => (
+              <tr key={row.company} className="border-t border-slate-100">
+                <td className="py-3 pr-3 font-medium text-slate-900">{row.company}</td>
+                <td className="py-3 pr-3">{row.projects}</td>
+                <td className="py-3 pr-3">{taka(row.received)}</td>
+                <td className="py-3 pr-3">{taka(row.spent)}</td>
+                <td className="py-3">{taka(row.remaining)}</td>
               </tr>
             ))}
           </tbody>

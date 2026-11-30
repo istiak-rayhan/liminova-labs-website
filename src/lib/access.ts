@@ -21,7 +21,7 @@ export const roleLabels: Record<TeamRole, string> = {
 
 export const roleAccess: Record<TeamRole, string> = {
   leadership: "Everything: leads, cold outreach, pipeline, money, reports, and team logins.",
-  operations: "Leads, cold outreach, and projects already in progress. No pipeline or money.",
+  operations: "Leads, cold outreach, and projects already in progress. No pipeline, money, or removing a cold lead.",
   partner: "See projects you are named on. No leads, pipeline, or money.",
   developer: "Update tasks and the next step on projects assigned to you.",
 };
@@ -73,4 +73,8 @@ export function canManageTeam(role: TeamRole) {
 
 export function canManageOutreach(role: TeamRole) {
   return role === "leadership" || role === "operations";
+}
+
+export function canDeleteOutreach(role: TeamRole) {
+  return role === "leadership";
 }

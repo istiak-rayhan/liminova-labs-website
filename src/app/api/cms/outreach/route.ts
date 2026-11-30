@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { canManageOutreach } from "@/lib/access";
+import { canDeleteOutreach, canManageOutreach } from "@/lib/access";
 import { getAdminSession } from "@/lib/auth";
 import { createOutreach, deleteOutreach, updateOutreach } from "@/lib/cms";
 import { sanitizeOutreach } from "@/lib/outreach";
@@ -35,7 +35,8 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  if (!(await allowed())) {
+  const session = await getAdminSession();
+  if (!session || !canDeleteOutreach(session.role)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const id = new URL(request.url).searchParams.get("id");

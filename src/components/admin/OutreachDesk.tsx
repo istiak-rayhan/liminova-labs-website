@@ -85,7 +85,13 @@ function toDraft(lead: CmsOutreach): OutreachDraft {
   };
 }
 
-export default function OutreachDesk({ initialLeads }: { initialLeads: CmsOutreach[] }) {
+export default function OutreachDesk({
+  initialLeads,
+  canRemove = false,
+}: {
+  initialLeads: CmsOutreach[];
+  canRemove?: boolean;
+}) {
   const router = useRouter();
   const [leads, setLeads] = useState(initialLeads);
   const [drafts, setDrafts] = useState<Record<string, OutreachDraft>>({});
@@ -205,7 +211,7 @@ export default function OutreachDesk({ initialLeads }: { initialLeads: CmsOutrea
         <h1 className="font-display text-3xl font-semibold text-slate-900">Cold outreach</h1>
         <p className="text-slate-500 mt-1 max-w-2xl">
           Collected leads stay here. Track the first and second mail, the approach, private credentials, and whether
-          they responded, aligned, converted, or were wasted. Leadership and operations.
+          they responded, aligned, converted, or were wasted. Leadership and operations can update them. Only leadership can remove one.
         </p>
       </div>
 
@@ -323,9 +329,11 @@ export default function OutreachDesk({ initialLeads }: { initialLeads: CmsOutrea
                     </button>
                     {links.length > 0 ? <LinkList text={`${lead.credentials}\n${lead.approach}\n${lead.notes}`} /> : null}
                   </div>
-                  <button type="button" onClick={() => void remove(lead.id)} className="text-xs font-semibold text-red-600">
-                    Remove
-                  </button>
+                  {canRemove ? (
+                    <button type="button" onClick={() => void remove(lead.id)} className="text-xs font-semibold text-red-600">
+                      Remove
+                    </button>
+                  ) : null}
                 </div>
                 {open ? (
                 <div className="border-t border-slate-100 p-5">

@@ -189,7 +189,7 @@ export default async function ProjectDetails({ params }: Props) {
           href="/book"
           event="cta_book_case_study"
           eventData={{ project: project.slug }}
-          className="inline-flex items-center gap-2 bg-emerald-500 hover:bg-emerald-400 text-white px-6 py-3 rounded-full font-medium"
+          className="inline-flex items-center gap-2 bg-emerald-700 hover:bg-emerald-800 text-white px-6 py-3 rounded-full font-medium"
         >
           Book a consultation <ArrowRight className="w-4 h-4" />
         </TrackLink>

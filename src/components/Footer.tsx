@@ -7,7 +7,11 @@ export default function Footer() {
 
   return (
     <footer className="bg-white border-t border-slate-200">
-      <div className="max-w-7xl mx-auto px-6 py-14 grid gap-10 md:grid-cols-4 text-sm">
+      <div
+        className={`max-w-7xl mx-auto px-6 py-14 grid gap-10 text-sm ${
+          marketplace.length > 0 ? "md:grid-cols-4" : "md:grid-cols-3"
+        }`}
+      >
         <div className="md:col-span-1 space-y-4">
           <div className="flex items-center gap-2 font-semibold text-slate-900 text-lg">
             <BrandLogo size={28} />
@@ -91,9 +95,9 @@ export default function Footer() {
           </ul>
         </div>
 
-        <div>
-          <p className="font-semibold text-slate-900 mb-4">Also on</p>
-          {marketplace.length > 0 ? (
+        {marketplace.length > 0 ? (
+          <div>
+            <p className="font-semibold text-slate-900 mb-4">Also on</p>
             <ul className="space-y-2 text-slate-500">
               {marketplace.map((link) => (
                 <li key={link.href}>
@@ -108,16 +112,11 @@ export default function Footer() {
                 </li>
               ))}
             </ul>
-          ) : (
-            <p className="text-slate-500 leading-relaxed">
-              Marketplace profiles are listed here once configured. Direct
-              engagement is the default path.
-            </p>
-          )}
-        </div>
+          </div>
+        ) : null}
       </div>
 
-      <div className="max-w-7xl mx-auto px-6 py-6 border-t border-slate-100 flex flex-col sm:flex-row gap-3 items-center justify-between text-xs text-slate-500">
+      <div className="max-w-7xl mx-auto px-6 pt-6 pb-24 sm:py-6 border-t border-slate-100 flex flex-col sm:flex-row gap-3 items-center justify-between text-xs text-slate-500">
         <p>
           © {new Date().getFullYear()} {site.legalName}. All rights reserved.
         </p>

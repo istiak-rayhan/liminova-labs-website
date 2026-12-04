@@ -69,7 +69,7 @@ export default async function ServicePage({ params }: Props) {
 
         <Link
           href="/book"
-          className="inline-flex px-6 py-3 bg-emerald-500 hover:bg-emerald-600 text-white rounded-full font-medium"
+          className="inline-flex px-6 py-3 bg-emerald-700 hover:bg-emerald-800 text-white rounded-full font-medium"
         >
           Book a consultation
         </Link>

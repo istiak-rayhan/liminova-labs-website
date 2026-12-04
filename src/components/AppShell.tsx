@@ -19,7 +19,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <>
       <Navbar />
-      <div id="main" className="pt-20 min-h-screen">
+      <div id="main" className="pt-20 min-h-screen pb-28 sm:pb-10">
         {children}
       </div>
       <Footer />

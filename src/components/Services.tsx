@@ -6,11 +6,27 @@ import Image from "next/image";
 import Link from "next/link";
 import { services } from "@/data/services";
 
-const backgrounds: Record<string, string> = {
-  "platform-engineering": "/services/platform.jpg",
-  "brand-growth": "/services/growth.jpg",
-  "advanced-tech-ai": "/services/ai.jpg",
-  "technical-experts": "/services/experts.jpg",
+const showcases: Record<string, { image: string; alt: string; caption: string }> = {
+  "platform-engineering": {
+    image: "/projects/bfrench-web.png",
+    alt: "B-FRENCH learner web app",
+    caption: "B-FRENCH · classes, payments, exams, and administration",
+  },
+  "brand-growth": {
+    image: "/projects/e-comm1.jpg",
+    alt: "Livira Fashion storefront",
+    caption: "Livira · a catalog built to convert before the ads",
+  },
+  "advanced-tech-ai": {
+    image: "/projects/primexn.png",
+    alt: "PrimexN operations workspace",
+    caption: "PrimexN · stock, documents, and warehouse movements",
+  },
+  "technical-experts": {
+    image: "/projects/Home.png",
+    alt: "UrbanRide rider home",
+    caption: "UrbanRide · booking and live trips from one Flutter client",
+  },
 };
 
 const icons = {
@@ -94,22 +110,26 @@ export default function Services() {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, margin: "-60px" }}
                 transition={{ duration: 0.55, delay: index * 0.08, ease: [0.22, 1, 0.36, 1] }}
-                className={`card-roomy group relative overflow-hidden rounded-[1.75rem] border border-white/80 bg-white p-9 md:p-10 shadow-[0_20px_50px_-28px_rgba(15,23,42,0.3)] transition-all duration-500 hover:-translate-y-1.5 hover:shadow-[0_28px_60px_-24px_rgba(15,23,42,0.38)] flex flex-col ${accent.glow}`}
+                className={`group relative overflow-hidden rounded-[1.75rem] border border-white/80 bg-white shadow-[0_20px_50px_-28px_rgba(15,23,42,0.3)] transition-all duration-500 hover:-translate-y-1.5 hover:shadow-[0_28px_60px_-24px_rgba(15,23,42,0.38)] flex flex-col ${accent.glow}`}
               >
-                {backgrounds[service.slug] ? (
-                  <div className="pointer-events-none absolute inset-0" aria-hidden>
-                    <Image
-                      src={backgrounds[service.slug]}
-                      alt=""
-                      fill
-                      sizes="(min-width: 768px) 50vw, 100vw"
-                      className="object-cover object-right"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-r from-white from-20% via-white/90 to-white/58" />
+                {showcases[service.slug] ? (
+                  <div className="relative">
+                    <div className="relative aspect-[16/10] bg-slate-950">
+                      <Image
+                        src={showcases[service.slug].image}
+                        alt={showcases[service.slug].alt}
+                        fill
+                        sizes="(min-width: 768px) 50vw, 100vw"
+                        className="object-cover object-top"
+                      />
+                    </div>
+                    <p className="px-8 md:px-10 pt-4 text-sm text-slate-600">
+                      {showcases[service.slug].caption}
+                    </p>
                   </div>
                 ) : null}
                 <div className={`absolute inset-x-0 top-0 z-10 h-1 bg-gradient-to-r ${accent.bar}`} />
-                <div className="relative z-10 flex flex-col flex-grow">
+                <div className="relative z-10 flex flex-col flex-grow px-8 pb-9 md:px-10 md:pb-10 pt-6">
                 <div
                   className={`w-14 h-14 rounded-2xl flex items-center justify-center mb-7 ring-1 transition-transform duration-500 group-hover:scale-110 ${accent.icon}`}
                 >

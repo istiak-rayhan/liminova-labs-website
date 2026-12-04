@@ -12,7 +12,7 @@ export const site = {
   upwork: process.env.NEXT_PUBLIC_UPWORK_URL ?? "",
   title: "Liminova Labs | Digital Transformation Partner in Dhaka",
   description:
-    "Digital transformation partner in Dhaka. Liminova Labs designs, ships, and grows product platforms for founders and agencies worldwide.",
+    "Liminova Labs builds web and mobile products — learning platforms, customer apps, and operations software — then helps you grow them once they can convert.",
   keywords: [
     "Flutter app development Dhaka",
     "Next.js development agency",

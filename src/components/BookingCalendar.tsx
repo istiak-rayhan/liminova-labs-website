@@ -169,7 +169,7 @@ export default function BookingCalendar({ slots }: { slots: Slot[] }) {
       <button
         type="submit"
         disabled={status === "loading" || !selected}
-        className="px-6 py-3 bg-emerald-500 hover:bg-emerald-600 disabled:opacity-60 text-white rounded-full font-medium"
+        className="px-6 py-3 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white rounded-full font-medium"
       >
         {status === "loading" ? "Booking…" : `Hold ${chosen}`}
       </button>

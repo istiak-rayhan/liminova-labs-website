@@ -55,7 +55,7 @@ export default function Navbar() {
           <Link
             href={getBookingHref()}
             onClick={() => track("cta_book_nav")}
-            className="inline-flex items-center gap-2 bg-emerald-500 hover:bg-emerald-600 text-white px-5 py-2.5 rounded-full text-sm font-medium transition-all shadow-sm shadow-emerald-200"
+            className="inline-flex items-center gap-2 bg-emerald-700 hover:bg-emerald-800 text-white px-5 py-2.5 rounded-full text-sm font-medium transition-all shadow-sm shadow-emerald-900/10"
           >
             Book a Consultation
             <ArrowRight className="w-4 h-4" />
@@ -103,7 +103,7 @@ export default function Navbar() {
                   setOpen(false);
                   track("cta_book_nav_mobile");
                 }}
-                className="inline-flex items-center justify-center gap-2 bg-emerald-500 text-white px-5 py-3 rounded-full"
+                className="inline-flex items-center justify-center gap-2 bg-emerald-700 hover:bg-emerald-800 text-white px-5 py-3 rounded-full"
               >
                 Book a Consultation
                 <ArrowRight className="w-4 h-4" />

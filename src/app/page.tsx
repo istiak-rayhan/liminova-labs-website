@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Hero from "@/components/Hero";
+import Flagship from "@/components/Flagship";
 import TechMarquee from "@/components/TechMarquee";
 import ProofStrip from "@/components/ProofStrip";
 import BuiltFor from "@/components/BuiltFor";
@@ -21,10 +22,12 @@ export const metadata: Metadata = pageMetadata("/", site.title, site.description
 
 export default async function Home() {
   const projects = await getPublishedProjects();
+  const flagship = projects.find((project) => project.featured) ?? projects[0];
 
   return (
     <>
       <Hero />
+      {flagship ? <Flagship project={flagship} /> : null}
       <TechMarquee />
       <ProofStrip />
       <BuiltFor />

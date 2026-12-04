@@ -287,7 +287,7 @@ export default function Contact() {
               <button
                 type="submit"
                 disabled={status === "loading" || status === "success"}
-                className="w-full py-4 bg-emerald-500 hover:bg-emerald-600 disabled:bg-emerald-400 text-white rounded-xl font-semibold flex items-center justify-center gap-2 transition-all shadow-md shadow-emerald-200"
+                className="w-full py-4 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white rounded-xl font-semibold flex items-center justify-center gap-2 transition-all shadow-md shadow-emerald-900/10"
               >
                 {status === "idle" && (
                   <>

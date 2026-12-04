@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import BrandLogo from "@/components/BrandLogo";
 import { site } from "@/data/site";
 import { pageMetadata } from "@/lib/seo";
 
@@ -72,6 +73,21 @@ export default function AboutPage() {
         </p>
       </section>
 
+      <section className="max-w-3xl mx-auto px-6 pb-16">
+        <div className="rounded-3xl border border-slate-200 bg-slate-50 p-6 md:p-8 flex gap-5 items-start">
+          <BrandLogo size={56} className="shrink-0" />
+          <div>
+            <h2 className="text-xl font-bold text-slate-900 mb-2">Who you meet</h2>
+            <p className="text-slate-600 leading-relaxed">
+              The consultation is with the people who design and ship the
+              platform. There is no account layer between the call and the
+              build. The same studio behind B-FRENCH, PrimexN, and Prep-Civique
+              takes the conversation.
+            </p>
+          </div>
+        </div>
+      </section>
+
       <section className="bg-slate-50 border-y border-slate-100">
         <div className="max-w-5xl mx-auto px-6 py-16 grid md:grid-cols-2 gap-8">
           {principles.map((item) => (
@@ -87,13 +103,12 @@ export default function AboutPage() {
         <h2 className="text-2xl font-bold text-slate-900 mb-4">How to start</h2>
         <p className="text-slate-600 leading-relaxed mb-8">
           Send a brief or pick a time. {site.responseSla} Direct email is the
-          default. Marketplace gigs are a secondary path if that is how you
-          already buy.
+          default.
         </p>
         <div className="flex flex-wrap gap-4">
           <Link
             href="/book"
-            className="px-6 py-3 bg-emerald-500 hover:bg-emerald-600 text-white rounded-full font-medium"
+            className="px-6 py-3 bg-emerald-700 hover:bg-emerald-800 text-white rounded-full font-medium"
           >
             Book a consultation
           </Link>

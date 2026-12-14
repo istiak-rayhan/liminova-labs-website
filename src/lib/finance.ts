@@ -65,6 +65,16 @@ export function money(value: number) {
   }).format(Number.isFinite(value) ? value : 0);
 }
 
+/** Formats an amount in the given currency (USD when none is set). */
+export function moneyIn(value: number, currency: MoneyCurrency | undefined) {
+  if (currency === "BDT") return taka(value);
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: currency ?? "USD",
+    maximumFractionDigits: 0,
+  }).format(Number.isFinite(value) ? value : 0);
+}
+
 export function todayInDhaka(now = new Date()) {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Dhaka",
@@ -118,6 +128,12 @@ export function finalizedUsd(project: CmsProject, rates: TreasurySettings) {
 
 export function finalizedBdt(project: CmsProject, rates: TreasurySettings) {
   return toBdt(finalizedOf(project), project.valueCurrency, rates);
+}
+
+/** Money received on a project, converted into the project's own currency. */
+export function receivedInOwnCurrency(project: CmsProject, rates: TreasurySettings) {
+  const unit = toBdt(1, project.valueCurrency, rates) || 1;
+  return receivedBdt(project, rates) / unit;
 }
 
 export function remainingOf(project: CmsProject) {

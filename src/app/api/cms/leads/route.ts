@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { canEditLeads, canManageTeam } from "@/lib/access";
 import { getAdminSession } from "@/lib/auth";
-import { deleteLead, updateLead } from "@/lib/cms";
+import { createLead, deleteLead, updateLead } from "@/lib/cms";
 import type { LeadStage } from "@/lib/cms-types";
 
 const stages = new Set<LeadStage>(["new", "contacted", "call", "proposal", "won", "lost"]);
@@ -32,6 +32,39 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Lead not found." }, { status: 404 });
   }
   return NextResponse.json(saved);
+}
+
+/** Adds a lead by hand (met at an event, referred, came in by phone). */
+export async function PUT(request: Request) {
+  const session = await getAdminSession();
+  if (!session || !canEditLeads(session.role)) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  const text = (key: string, max: number) =>
+    typeof body?.[key] === "string" ? (body[key] as string).trim().slice(0, max) : "";
+  const name = text("name", 100);
+  const email = text("email", 200);
+  const company = text("company", 120);
+  const message = text("message", 4000);
+  if (name.length < 2) return NextResponse.json({ error: "Enter a name." }, { status: 400 });
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return NextResponse.json({ error: "Enter a valid email address." }, { status: 400 });
+  }
+  if (!company) return NextResponse.json({ error: "Enter a company." }, { status: 400 });
+  if (message.length < 5) {
+    return NextResponse.json({ error: "Say what they asked for." }, { status: 400 });
+  }
+  const lead = await createLead({
+    name,
+    email,
+    company,
+    projectType: text("projectType", 60) || "Not sure yet",
+    budget: "Exploring",
+    timeline: "Exploring",
+    message,
+  });
+  return NextResponse.json(lead);
 }
 
 export async function DELETE(request: Request) {

@@ -47,7 +47,7 @@ export default async function ProjectDetails({ params }: Props) {
   return (
     <main className="pb-24">
       <div className="bg-white/80 border-b border-slate-200 pt-16 pb-12">
-        <div className="max-w-5xl mx-auto px-6">
+        <div className="shell">
           <Link
             href="/portfolio"
             className="inline-flex items-center gap-2 text-emerald-600 font-semibold hover:text-emerald-700 mb-8"
@@ -57,7 +57,7 @@ export default async function ProjectDetails({ params }: Props) {
           <p className="text-sm font-bold text-slate-400 uppercase tracking-wider mb-3">
             {project.category} · {project.year}
           </p>
-          <h1 className="font-display text-4xl md:text-6xl font-extrabold text-slate-900 mb-4 tracking-tight">
+          <h1 className="display-section text-ink mb-6">
             {project.title}
           </h1>
           <p className="text-lg text-slate-500 mb-6">{project.clientLine}</p>
@@ -100,7 +100,7 @@ export default async function ProjectDetails({ params }: Props) {
         </div>
       ) : null}
 
-      <div className="max-w-5xl mx-auto px-6 mt-12 grid sm:grid-cols-3 gap-6">
+      <div className="shell mt-12 grid sm:grid-cols-3 gap-6">
         {project.metrics.map((metric) => (
           <div
             key={metric.label}
@@ -113,7 +113,7 @@ export default async function ProjectDetails({ params }: Props) {
       </div>
 
       {project.before && project.after ? (
-        <div className="max-w-5xl mx-auto px-6 mt-12">
+        <div className="shell mt-12">
           <div className="grid md:grid-cols-2 gap-4 rounded-[1.75rem] border border-slate-200 bg-white overflow-hidden">
             <div className="p-6 md:p-8 border-b md:border-b-0 md:border-r border-slate-100 bg-slate-50/80">
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400 mb-3">
@@ -131,7 +131,7 @@ export default async function ProjectDetails({ params }: Props) {
         </div>
       ) : null}
 
-      <div className="max-w-5xl mx-auto px-6 mt-16 grid md:grid-cols-3 gap-10">
+      <div className="shell mt-16 grid md:grid-cols-3 gap-10">
         <section>
           <h2 className="text-sm font-bold uppercase tracking-wider text-emerald-600 mb-3">
             Challenge
@@ -152,12 +152,12 @@ export default async function ProjectDetails({ params }: Props) {
         </section>
       </div>
 
-      <p className="max-w-5xl mx-auto px-6 mt-8 text-sm text-slate-500">
+      <p className="shell mt-8 text-sm text-slate-500">
         Role: {project.role}.
       </p>
 
       {gallery.length > 0 ? (
-        <div className="max-w-5xl mx-auto px-6 mt-16">
+        <div className="shell mt-16">
           <h2 className="text-2xl font-bold text-slate-900 mb-8">Gallery</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             {gallery.map((img, index) => (
@@ -178,7 +178,7 @@ export default async function ProjectDetails({ params }: Props) {
         </div>
       ) : null}
 
-      <div className="max-w-5xl mx-auto px-6 mt-16 rounded-3xl bg-slate-900 text-white p-8 md:p-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+      <div className="shell mt-16 rounded-3xl bg-slate-900 text-white p-8 md:p-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div>
           <h2 className="text-2xl font-bold mb-2">Start a similar project</h2>
           <p className="text-slate-300">
@@ -189,14 +189,14 @@ export default async function ProjectDetails({ params }: Props) {
           href="/book"
           event="cta_book_case_study"
           eventData={{ project: project.slug }}
-          className="inline-flex items-center gap-2 bg-emerald-500 hover:bg-emerald-400 text-white px-6 py-3 rounded-full font-medium"
+          className="inline-flex items-center gap-2 bg-brand hover:bg-emerald-800 text-white px-6 py-3 rounded-full font-medium"
         >
           Book a consultation <ArrowRight className="w-4 h-4" />
         </TrackLink>
       </div>
 
       {related.length > 0 ? (
-        <div className="max-w-5xl mx-auto px-6 mt-16">
+        <div className="shell mt-16">
           <h2 className="text-2xl font-bold text-slate-900 mb-6">Related work</h2>
           <div className="grid md:grid-cols-2 gap-6">
             {related.map((item) => (

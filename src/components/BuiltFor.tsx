@@ -22,7 +22,7 @@ export default function BuiltFor() {
 
   return (
     <section className="py-14">
-      <div className="max-w-7xl mx-auto px-6">
+      <div className="shell">
         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400 mb-6">
           Built for
         </p>

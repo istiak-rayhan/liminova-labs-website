@@ -20,11 +20,11 @@ export default function BookPage() {
 
   return (
     <main className="bg-white pb-24">
-      <div className="max-w-3xl mx-auto px-6 pt-16">
+      <div className="shell shell-read pt-16">
         <p className="text-sm font-bold uppercase tracking-wider text-emerald-600 mb-4">
           Consultation
         </p>
-        <h1 className="font-display text-4xl md:text-5xl font-extrabold text-slate-900 tracking-tight mb-4">
+        <h1 className="display-section text-ink mb-6">
           Book a working conversation.
         </h1>
         <p className="text-lg text-slate-600 leading-relaxed mb-4">

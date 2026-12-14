@@ -31,11 +31,11 @@ const principles = [
 export default function AboutPage() {
   return (
     <main className="bg-white">
-      <section className="max-w-3xl mx-auto px-6 pt-16 pb-12">
+      <section className="shell shell-read pt-16 pb-12">
         <p className="text-sm font-bold uppercase tracking-wider text-emerald-600 mb-4">
           Company
         </p>
-        <h1 className="text-4xl md:text-6xl font-extrabold text-slate-900 tracking-tight mb-6">
+        <h1 className="display-section text-ink mb-6">
           A partner for the whole product loop.
         </h1>
         <p className="text-lg text-slate-600 leading-relaxed">
@@ -46,7 +46,7 @@ export default function AboutPage() {
         </p>
       </section>
 
-      <section className="max-w-3xl mx-auto px-6 pb-16 space-y-6 text-slate-600 leading-relaxed">
+      <section className="shell shell-read pb-16 space-y-6 text-slate-600 leading-relaxed">
         <p>
           Most agencies stop at screens. Most freelancers stop at a repo. The
           gap in between — architecture, launch, and the first year of demand —
@@ -73,7 +73,7 @@ export default function AboutPage() {
       </section>
 
       <section className="bg-slate-50 border-y border-slate-100">
-        <div className="max-w-5xl mx-auto px-6 py-16 grid md:grid-cols-2 gap-8">
+        <div className="shell py-16 grid md:grid-cols-2 gap-8">
           {principles.map((item) => (
             <div key={item.title}>
               <h2 className="text-xl font-bold text-slate-900 mb-2">{item.title}</h2>
@@ -83,7 +83,7 @@ export default function AboutPage() {
         </div>
       </section>
 
-      <section className="max-w-3xl mx-auto px-6 py-16">
+      <section className="shell shell-read py-16">
         <h2 className="text-2xl font-bold text-slate-900 mb-4">How to start</h2>
         <p className="text-slate-600 leading-relaxed mb-8">
           Send a brief or pick a time. {site.responseSla} Direct email is the
@@ -93,7 +93,7 @@ export default function AboutPage() {
         <div className="flex flex-wrap gap-4">
           <Link
             href="/book"
-            className="px-6 py-3 bg-emerald-500 hover:bg-emerald-600 text-white rounded-full font-medium"
+            className="px-6 py-3 bg-brand hover:bg-emerald-800 text-white rounded-full font-medium"
           >
             Book a consultation
           </Link>

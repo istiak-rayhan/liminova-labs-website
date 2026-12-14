@@ -7,7 +7,7 @@ export default function NotFound() {
         <p className="text-sm font-bold uppercase tracking-wider text-emerald-600 mb-3">
           404
         </p>
-        <h1 className="text-4xl font-extrabold text-slate-900 mb-4">
+        <h1 className="font-display text-4xl md:text-5xl font-semibold tracking-tight text-ink mb-4">
           This page is not on the map.
         </h1>
         <p className="text-slate-600 mb-8">
@@ -17,7 +17,7 @@ export default function NotFound() {
         <div className="flex flex-wrap justify-center gap-4">
           <Link
             href="/"
-            className="px-6 py-3 bg-emerald-500 text-white rounded-full font-medium"
+            className="px-6 py-3 bg-brand text-white rounded-full font-medium"
           >
             Home
           </Link>

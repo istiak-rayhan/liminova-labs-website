@@ -16,7 +16,10 @@ import type {
   ProjectReceipt,
   ProjectStatus,
   PublicTeamMember,
+  LeadEmail,
+  MailTemplate,
 } from "@/lib/cms-types";
+import { defaultMailTemplates } from "@/lib/mail-templates";
 import type { OutreachDraft } from "@/lib/outreach";
 import type { Project } from "@/data/projects";
 
@@ -551,4 +554,56 @@ export async function setProjectShare(projectId: string, memberId: string, perce
   project.updatedAt = new Date().toISOString();
   await saveCmsStore(store);
   return project;
+}
+
+export async function getMailTemplates(): Promise<MailTemplate[]> {
+  const store = await getCmsStore();
+  return store.mailTemplates?.length ? store.mailTemplates : defaultMailTemplates();
+}
+
+export async function upsertMailTemplate(input: {
+  id?: string;
+  name: string;
+  subject: string;
+  body: string;
+}) {
+  const store = await getCmsStore();
+  const list = store.mailTemplates?.length ? store.mailTemplates : defaultMailTemplates();
+  const saved: MailTemplate = {
+    id: input.id || `tpl_${Date.now().toString(36)}`,
+    name: input.name,
+    subject: input.subject,
+    body: input.body,
+    updatedAt: new Date().toISOString(),
+  };
+  const index = list.findIndex((item) => item.id === saved.id);
+  if (index >= 0) list[index] = saved;
+  else list.push(saved);
+  store.mailTemplates = list;
+  await saveCmsStore(store);
+  return saved;
+}
+
+export async function deleteMailTemplate(id: string) {
+  const store = await getCmsStore();
+  const list = store.mailTemplates?.length ? store.mailTemplates : defaultMailTemplates();
+  store.mailTemplates = list.filter((item) => item.id !== id);
+  await saveCmsStore(store);
+}
+
+/** Records an email sent to a lead. A new lead moves to "contacted". */
+export async function addLeadEmail(leadId: string, email: Omit<LeadEmail, "id">) {
+  const store = await getCmsStore();
+  const index = store.leads.findIndex((lead) => lead.id === leadId);
+  if (index < 0) return null;
+  const current = store.leads[index];
+  const next: CmsLead = {
+    ...current,
+    stage: current.stage === "new" ? "contacted" : current.stage,
+    emails: [{ ...email, id: `mail_${Date.now().toString(36)}` }, ...(current.emails ?? [])],
+    updatedAt: new Date().toISOString(),
+  };
+  store.leads[index] = next;
+  await saveCmsStore(store);
+  return next;
 }

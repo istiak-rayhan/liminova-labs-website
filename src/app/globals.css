@@ -52,6 +52,11 @@ section[id] {
   scroll-margin-top: 5.5rem;
 }
 
+/* Text pages: the heading may run wide, everything else keeps a readable line. */
+.shell-read > :not(h1) {
+  max-width: 46rem;
+}
+
 .section-pad {
   padding-block: clamp(4rem, 6.25vw, 7.5rem);
 }

@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
-import nodemailer from "nodemailer";
 import { contactSchema } from "@/lib/contact-schema";
 import { checkAttachment, safeAttachmentName } from "@/lib/attachment";
 import { createLead } from "@/lib/cms";
+import { fromAddress, getTransport, mailConfigured } from "@/lib/mail";
 import { rateLimit } from "@/lib/rate-limit";
 import { site } from "@/data/site";
 
@@ -71,7 +71,7 @@ export async function POST(request: Request) {
         : data.message,
     });
 
-    if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
+    if (!mailConfigured()) {
       console.error("Contact form missing EMAIL_USER or EMAIL_PASS");
       return NextResponse.json(
         { success: false, error: "Mail is not configured on this environment." },
@@ -81,13 +81,7 @@ export async function POST(request: Request) {
 
     const inbox = process.env.EMAIL_TO || site.email;
 
-    const transporter = nodemailer.createTransport({
-      service: "gmail",
-      auth: {
-        user: process.env.EMAIL_USER,
-        pass: process.env.EMAIL_PASS,
-      },
-    });
+    const transporter = getTransport();
 
     const text = [
       `Name: ${data.name}`,
@@ -103,7 +97,7 @@ export async function POST(request: Request) {
     ].join("\n");
 
     await transporter.sendMail({
-      from: process.env.EMAIL_USER,
+      from: fromAddress(),
       to: inbox,
       replyTo: data.email,
       subject: `New Liminova Labs inquiry from ${data.name} (${data.company})`,
@@ -120,7 +114,7 @@ export async function POST(request: Request) {
     });
 
     await transporter.sendMail({
-      from: process.env.EMAIL_USER,
+      from: fromAddress(),
       to: data.email,
       replyTo: site.email,
       subject: `We received your brief — ${site.name}`,

@@ -11,8 +11,8 @@ export const metadata: Metadata = pageMetadata(
 export default function TermsOfService() {
   return (
     <main className="bg-white pb-16">
-      <div className="max-w-3xl mx-auto px-6 pt-16">
-        <h1 className="text-4xl font-extrabold text-slate-900 mb-6">Terms of Service</h1>
+      <div className="shell shell-read pt-16">
+        <h1 className="font-display text-4xl md:text-5xl font-semibold tracking-tight text-ink mb-6">Terms of Service</h1>
         <p className="text-slate-500 mb-8">Last updated: 5 September 2026</p>
 
         <div className="space-y-6 text-slate-600 leading-relaxed">

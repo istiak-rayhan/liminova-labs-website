@@ -4,9 +4,9 @@ import { FormEvent, useMemo, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, Star, Upload, X } from "lucide-react";
-import type { CmsProject, CmsTeamMember, ProjectStatus } from "@/lib/cms-types";
+import type { CmsProject, CmsTeamMember, ProjectStatus, TreasurySettings } from "@/lib/cms-types";
 import CompanyPicker from "@/components/admin/CompanyPicker";
-import { companyNames, money, remainingOf, receivedOf } from "@/lib/finance";
+import { companyNames, defaultTreasury, finalizedOf, moneyIn, receivedInOwnCurrency } from "@/lib/finance";
 import { statusLabels } from "@/lib/report";
 import ProjectAccounts from "@/components/admin/ProjectAccounts";
 
@@ -55,11 +55,13 @@ export default function ProjectManager({
   initialProjects,
   team,
   filter,
+  rates = defaultTreasury,
   capability = "manage",
 }: {
   initialProjects: CmsProject[];
   team: CmsTeamMember[];
   filter?: ProjectStatus;
+  rates?: TreasurySettings;
   capability?: "manage" | "delivery" | "tasks" | "view";
 }) {
   const router = useRouter();
@@ -733,8 +735,15 @@ export default function ProjectManager({
                 <td className="px-4 py-3">{statusLabels[project.status]}</td>
                 {capability === "manage" ? (
                   <>
-                    <td className="px-4 py-3">{money(receivedOf(project))}</td>
-                    <td className="px-4 py-3">{money(remainingOf(project))}</td>
+                    <td className="px-4 py-3 tabular-nums">
+                      {moneyIn(receivedInOwnCurrency(project, rates), project.valueCurrency)}
+                    </td>
+                    <td className="px-4 py-3 tabular-nums">
+                      {moneyIn(
+                        Math.max(0, finalizedOf(project) - receivedInOwnCurrency(project, rates)),
+                        project.valueCurrency,
+                      )}
+                    </td>
                   </>
                 ) : null}
                 {capability === "manage" || capability === "delivery" ? (

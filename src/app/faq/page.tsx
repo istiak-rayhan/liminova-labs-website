@@ -13,11 +13,11 @@ export const metadata: Metadata = pageMetadata(
 export default function FaqPage() {
   return (
     <main className="bg-white pb-24">
-      <div className="max-w-3xl mx-auto px-6 pt-16">
+      <div className="shell shell-read pt-16">
         <p className="text-sm font-bold uppercase tracking-wider text-emerald-600 mb-4">
           FAQ
         </p>
-        <h1 className="text-4xl md:text-5xl font-extrabold text-slate-900 tracking-tight mb-4">
+        <h1 className="display-section text-ink mb-6">
           Straight answers before you book.
         </h1>
         <p className="text-lg text-slate-600 leading-relaxed mb-12">

@@ -142,6 +142,27 @@ export type PublicTeamMember = Omit<CmsTeamMember, "passwordHash"> & {
   hasLogin: boolean;
 };
 
+/** An email written in the dashboard and sent to a lead. */
+export type LeadEmail = {
+  id: string;
+  subject: string;
+  body: string;
+  sentAt: string;
+  /** Login email of the person who sent it. */
+  sentBy: string;
+  /** Name of the template it started from, if any. */
+  template?: string;
+};
+
+/** A reusable message for replying to leads. Edited in the dashboard. */
+export type MailTemplate = {
+  id: string;
+  name: string;
+  subject: string;
+  body: string;
+  updatedAt: string;
+};
+
 export type CmsLead = {
   id: string;
   name: string;
@@ -153,6 +174,8 @@ export type CmsLead = {
   message: string;
   stage: LeadStage;
   notes: string;
+  /** Emails sent to this lead from the dashboard, newest first. */
+  emails?: LeadEmail[];
   createdAt: string;
   updatedAt: string;
 };
@@ -191,5 +214,7 @@ export type CmsStore = {
   investments: CmsInvestment[];
   overhead?: CmsOverhead[];
   treasury?: TreasurySettings;
+  /** Saved reply templates. Empty until someone edits the built-in set. */
+  mailTemplates?: MailTemplate[];
   updatedAt: string;
 };

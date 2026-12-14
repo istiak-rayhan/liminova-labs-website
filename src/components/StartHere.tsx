@@ -45,7 +45,7 @@ export default function StartHere() {
 
   return (
     <section className="py-20 border-y border-slate-200/70 bg-white/50">
-      <div className="max-w-7xl mx-auto px-6">
+      <div className="shell">
         <div className="max-w-2xl mb-10">
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-emerald-600 mb-3">
             Start here

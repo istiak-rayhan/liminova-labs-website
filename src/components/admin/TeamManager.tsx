@@ -87,7 +87,7 @@ export default function TeamManager({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-3xl font-bold text-slate-900">Team</h1>
+          <h1 className="font-display text-3xl font-bold text-slate-900">People</h1>
           <p className="text-slate-500 mt-1">
             Leadership sets each person’s role, email, and password. Leadership is above operations, then partner, then developer.
           </p>

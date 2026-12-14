@@ -119,6 +119,74 @@ export default async function AdminOverviewPage() {
   const deliveryTasks = openTasks(ownWork).slice(0, 5);
   const people = store.team.filter((person) => person.active).slice(0, 6);
 
+  const DAY = 24 * 60 * 60 * 1000;
+  const startedAt = new Date().getTime();
+  const names = (list: { name: string }[]) =>
+    list
+      .slice(0, 3)
+      .map((item) => item.name)
+      .join(", ") + (list.length > 3 ? ` and ${list.length - 3} more` : "");
+  const attention: { tag: string; tone: string; title: string; detail: string; href: string; action: string }[] = [];
+  if (growth) {
+    const fresh = (store.leads ?? []).filter((lead) => lead.stage === "new");
+    const stale = fresh.filter((lead) => startedAt - new Date(lead.createdAt).getTime() > DAY);
+    const recent = fresh.filter((lead) => !stale.includes(lead));
+    if (stale.length) {
+      attention.push({
+        tag: "Waiting",
+        tone: "bg-red-100 text-red-800",
+        title: `${stale.length} brief${stale.length === 1 ? "" : "s"} unanswered for over a day`,
+        detail: names(stale),
+        href: `/admin/leads?lead=${encodeURIComponent(stale[0].id)}`,
+        action: "Reply",
+      });
+    }
+    if (recent.length) {
+      attention.push({
+        tag: "New brief",
+        tone: "bg-blue-100 text-blue-800",
+        title: `${recent.length} new brief${recent.length === 1 ? "" : "s"} today`,
+        detail: names(recent),
+        href: `/admin/leads?lead=${encodeURIComponent(recent[0].id)}`,
+        action: "Open",
+      });
+    }
+    const calls = (store.leads ?? []).filter((lead) => lead.stage === "call");
+    if (calls.length) {
+      attention.push({
+        tag: "Call",
+        tone: "bg-amber-100 text-amber-900",
+        title: `${calls.length} lead${calls.length === 1 ? "" : "s"} at the call stage`,
+        detail: names(calls),
+        href: "/admin/leads",
+        action: "Open leads",
+      });
+    }
+    const due = outreach.filter(
+      (row) => row.firstMailSent && !row.secondMailSent && !row.responded && !row.converted && !row.wasted,
+    );
+    if (due.length) {
+      attention.push({
+        tag: "Follow-up",
+        tone: "bg-amber-100 text-amber-900",
+        title: `${due.length} cold-outreach follow-up${due.length === 1 ? "" : "s"} due`,
+        detail: "First mail sent, no reply, second mail not sent",
+        href: "/admin/outreach",
+        action: "Open list",
+      });
+    }
+  }
+  if (taskCount > 0) {
+    attention.push({
+      tag: "Tasks",
+      tone: "bg-slate-200 text-slate-700",
+      title: `${taskCount} open task${taskCount === 1 ? "" : "s"} on active projects`,
+      detail: "Unchecked work that is still to do",
+      href: "/admin/projects",
+      action: "View tasks",
+    });
+  }
+
   return (
     <div className="mx-auto max-w-6xl">
       <section className="relative overflow-hidden rounded-3xl bg-white ring-1 ring-slate-200/80">
@@ -142,7 +210,7 @@ export default async function AdminOverviewPage() {
           <div className="mt-6 flex flex-wrap gap-3">
             {growth ? (
               <>
-                <Link href="/admin/leads" className="rounded-full bg-emerald-500 px-4 py-2 text-sm font-semibold text-white">
+                <Link href="/admin/leads" className="rounded-full bg-slate-950 px-5 py-2.5 text-sm font-semibold text-white">
                   Review briefs
                 </Link>
                 <Link
@@ -153,12 +221,44 @@ export default async function AdminOverviewPage() {
                 </Link>
               </>
             ) : (
-              <Link href="/admin/projects" className="rounded-full bg-emerald-500 px-4 py-2 text-sm font-semibold text-white">
+              <Link href="/admin/projects" className="rounded-full bg-slate-950 px-5 py-2.5 text-sm font-semibold text-white">
                 Open projects
               </Link>
             )}
           </div>
         </div>
+      </section>
+
+      <section aria-label="Needs your attention" className="mt-6 rounded-3xl bg-white p-5 ring-1 ring-slate-200/80 sm:p-6">
+        <div className="flex items-center gap-2.5">
+          <h2 className="font-display text-xl font-semibold tracking-tight text-slate-950">Needs your attention</h2>
+          <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-slate-950 px-2 text-xs font-semibold text-white">
+            {attention.length}
+          </span>
+        </div>
+        {attention.length === 0 ? (
+          <p className="mt-3 text-[0.95rem] text-slate-600">Nothing is waiting on you right now.</p>
+        ) : (
+          <ul className="mt-2 divide-y divide-slate-100">
+            {attention.map((item) => (
+              <li key={item.title} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3.5">
+                <span className={`w-24 shrink-0 rounded-full py-1 text-center text-[0.8125rem] font-medium ${item.tone}`}>
+                  {item.tag}
+                </span>
+                <span className="flex min-w-0 flex-1 basis-56 flex-col">
+                  <span className="text-[0.95rem] font-semibold text-slate-950">{item.title}</span>
+                  <span className="truncate text-sm text-slate-600">{item.detail}</span>
+                </span>
+                <Link
+                  href={item.href}
+                  className="inline-flex h-11 items-center rounded-full border border-slate-300 bg-white px-4 text-sm font-medium text-slate-950 hover:bg-slate-50"
+                >
+                  {item.action}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       <div className={`mt-5 grid gap-3 ${cards.length > 2 ? "sm:grid-cols-2 xl:grid-cols-4" : "sm:grid-cols-2"}`}>

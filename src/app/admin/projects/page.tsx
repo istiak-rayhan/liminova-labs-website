@@ -1,6 +1,7 @@
 import ProjectManager from "@/components/admin/ProjectManager";
 import { canEditOwnTasks, canManageProjects, canSeePipeline } from "@/lib/access";
 import { getCmsStore, withoutCommercial } from "@/lib/cms";
+import { treasuryOf } from "@/lib/finance";
 import { requireArea } from "@/lib/guard";
 import type { ProjectStatus } from "@/lib/cms-types";
 
@@ -41,6 +42,7 @@ export default async function AdminProjectsPage({ searchParams }: Props) {
           : []
       }
       filter={status}
+      rates={treasuryOf(store)}
       capability={manage ? "manage" : session.role === "operations" ? "delivery" : tasks ? "tasks" : "view"}
     />
   );

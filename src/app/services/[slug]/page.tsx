@@ -27,14 +27,14 @@ export default async function ServicePage({ params }: Props) {
 
   return (
     <main className="bg-white pb-24">
-      <div className="max-w-3xl mx-auto px-6 pt-16">
+      <div className="shell shell-read pt-16">
         <Link href="/services" className="text-emerald-600 font-semibold text-sm">
           All services
         </Link>
         <p className="text-sm font-bold uppercase tracking-wider text-emerald-600 mt-8 mb-3">
           {service.eyebrow}
         </p>
-        <h1 className="text-4xl md:text-6xl font-extrabold text-slate-900 tracking-tight mb-6">
+        <h1 className="display-section text-ink mb-6">
           {service.title}
         </h1>
         <p className="text-lg text-slate-600 leading-relaxed mb-10">
@@ -69,7 +69,7 @@ export default async function ServicePage({ params }: Props) {
 
         <Link
           href="/book"
-          className="inline-flex px-6 py-3 bg-emerald-500 hover:bg-emerald-600 text-white rounded-full font-medium"
+          className="inline-flex px-6 py-3 bg-brand hover:bg-emerald-800 text-white rounded-full font-medium"
         >
           Book a consultation
         </Link>

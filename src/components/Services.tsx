@@ -25,14 +25,17 @@ const look: Record<string, { art: string; tint: string; fact: string }> = {
   },
 };
 
-export default function Services() {
+/** `bare` leaves out the section heading and the "all services" button. */
+export default function Services({ bare = false }: { bare?: boolean }) {
   return (
-    <section id="services" className="section-pad">
+    <section id="services" className={bare ? "pb-16" : "section-pad"}>
       <div className="shell flex flex-col gap-12 lg:gap-16">
-        <SectionHead first="From evaluation" second="to profit.">
-          We evaluate the brand, engineer the platform, then grow demand against something that
-          can convert. Agencies can also hire a named technical expert into their own squad.
-        </SectionHead>
+        {bare ? null : (
+          <SectionHead first="From evaluation" second="to profit.">
+            We evaluate the brand, engineer the platform, then grow demand against something that
+            can convert. Agencies can also hire a named technical expert into their own squad.
+          </SectionHead>
+        )}
 
         <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4 xl:gap-6">
           {services.map((service, index) => {
@@ -71,11 +74,13 @@ export default function Services() {
           })}
         </ul>
 
-        <div>
-          <PillLink href="/services" variant="secondary">
-            See all services
-          </PillLink>
-        </div>
+        {bare ? null : (
+          <div>
+            <PillLink href="/services" variant="secondary">
+              See all services
+            </PillLink>
+          </div>
+        )}
       </div>
     </section>
   );

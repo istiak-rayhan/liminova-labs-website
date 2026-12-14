@@ -15,11 +15,11 @@ export default async function PortfolioIndexPage() {
 
   return (
     <main className="pb-24">
-      <div className="max-w-7xl mx-auto px-6 pt-16">
+      <div className="shell pt-16">
         <p className="text-sm font-bold uppercase tracking-wider text-emerald-600 mb-4">
           Portfolio
         </p>
-        <h1 className="font-display text-4xl md:text-6xl font-extrabold text-slate-900 tracking-tight mb-4">
+        <h1 className="display-section text-ink mb-6">
           Selected work
         </h1>
         <p className="text-lg text-slate-600 max-w-2xl mb-14">

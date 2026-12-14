@@ -14,7 +14,7 @@ export default async function AdminReportsPage() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="font-display text-3xl font-semibold text-slate-900">Business report</h1>
+        <h1 className="font-display text-3xl font-semibold text-slate-900">Reports</h1>
         <p className="text-slate-500 mt-1">
           Counts come from briefs stored in this dashboard and projects you track. Money is in taka at the treasury rates.
         </p>

@@ -22,7 +22,7 @@ export default function Engagement() {
 
   return (
     <section className="py-24">
-      <div className="max-w-7xl mx-auto px-6">
+      <div className="shell">
         <div className="max-w-2xl mb-14">
           <h2 className="font-display text-3xl md:text-[2.75rem] font-semibold text-slate-900 mb-4">
             How we engage

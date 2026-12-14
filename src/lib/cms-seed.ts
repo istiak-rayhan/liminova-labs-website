@@ -39,6 +39,9 @@ export function seedProjects(): CmsProject[] {
     tech: project.tech,
     images: project.images,
     liveUrl: project.liveUrl,
+    proofLine: project.proofLine,
+    tint: project.tint,
+    imageInfo: project.imageInfo,
     updatedAt: now(),
     // keep stable order: featured first via index bias
     ...(index === 0 ? {} : {}),

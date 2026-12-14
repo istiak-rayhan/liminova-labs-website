@@ -1,3 +1,5 @@
+import type { ProjectImageInfo, ProjectTint } from "@/data/projects";
+
 export type ProjectStatus = "pipeline" | "ongoing" | "completed";
 
 export type LeadStage = "new" | "contacted" | "call" | "proposal" | "won" | "lost";
@@ -116,6 +118,12 @@ export type CmsProject = {
   tech: string[];
   /** First image is the cover used on listings and case-study hero. */
   images: string[];
+  /** One short result shown on cards. Falls back to the summary. */
+  proofLine?: string;
+  /** Background colour behind the screens. */
+  tint?: ProjectTint;
+  /** Caption and device frame per image address. */
+  imageInfo?: Record<string, ProjectImageInfo>;
   liveUrl?: string;
   updatedAt: string;
 };

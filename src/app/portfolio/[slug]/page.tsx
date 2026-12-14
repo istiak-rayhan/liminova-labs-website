@@ -1,9 +1,17 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowRight, CheckCircle2, ExternalLink } from "lucide-react";
+import { ArrowLeft, ExternalLink } from "lucide-react";
+import ProjectCard from "@/components/ProjectCard";
+import ProjectStage, {
+  altOf,
+  BrowserShot,
+  frameOf,
+  PhoneShot,
+  tintOf,
+} from "@/components/ProjectStage";
 import TrackLink from "@/components/TrackLink";
+import { Chip, pillClass, PillDot } from "@/components/ui";
 import { projects } from "@/data/projects";
 import { getPublishedProject, getPublishedProjects } from "@/lib/cms";
 import { site } from "@/data/site";
@@ -35,181 +43,207 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function ProjectDetails({ params }: Props) {
   const { slug } = await params;
-  const project = await getPublishedProject(slug);
+  const all = await getPublishedProjects();
+  const position = all.findIndex((item) => item.slug === slug);
+  const project = all[position];
 
   if (!project) notFound();
 
-  const all = await getPublishedProjects();
   const related = all.filter((item) => item.slug !== project.slug).slice(0, 2);
-  const cover = project.images[0];
-  const gallery = project.images.slice(1);
+  const tint = tintOf(project, position);
+  const wide = project.images.filter((src) => frameOf(project, src) === "browser");
+  const phones = project.images.filter((src) => frameOf(project, src) === "phone");
+  const screens = wide.slice(1);
+
+  const facts = [
+    ["Client", project.clientLine],
+    ["Industry", project.industry],
+    ["Year", project.year],
+    ["Our role", project.role],
+  ].filter(([, value]) => value?.trim());
+
+  const story = [
+    ["The problem", project.challenge],
+    ["What we built", project.approach],
+    ["The result", project.outcome],
+  ].filter(([, value]) => value.trim());
 
   return (
     <main className="pb-24">
-      <div className="bg-white/80 border-b border-slate-200 pt-16 pb-12">
-        <div className="shell">
-          <Link
-            href="/portfolio"
-            className="inline-flex items-center gap-2 text-emerald-600 font-semibold hover:text-emerald-700 mb-8"
-          >
-            <ArrowLeft className="w-4 h-4" /> All work
-          </Link>
-          <p className="text-sm font-bold text-slate-400 uppercase tracking-wider mb-3">
-            {project.category} · {project.year}
-          </p>
-          <h1 className="display-section text-ink mb-6">
-            {project.title}
-          </h1>
-          <p className="text-lg text-slate-500 mb-6">{project.clientLine}</p>
-          <p className="text-lg text-slate-600 max-w-3xl leading-relaxed mb-8">
-            {project.summary}
-          </p>
-          <div className="flex flex-wrap gap-3 mb-6">
-            {project.tech.map((tech) => (
-              <span
-                key={tech}
-                className="px-4 py-2 bg-slate-100 text-slate-700 text-sm font-bold rounded-lg inline-flex items-center gap-2"
+      <div className="shell pt-12 lg:pt-16">
+        <Link
+          href="/portfolio"
+          className="inline-flex items-center gap-2 font-medium text-brand hover:text-emerald-900"
+        >
+          <ArrowLeft aria-hidden="true" className="h-4 w-4" /> All work
+        </Link>
+        <div className="mt-8 grid gap-8 lg:grid-cols-2 lg:items-end lg:gap-20">
+          <h1 className="display-section text-ink">{project.title}</h1>
+          <div className="flex flex-col items-start gap-6">
+            <p className="body-lg text-pretty text-body">{project.summary}</p>
+            {project.liveUrl ? (
+              <a
+                href={project.liveUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex h-12 items-center gap-2.5 rounded-full border border-line bg-white px-6 font-medium text-ink hover:border-ink"
               >
-                <CheckCircle2 className="w-4 h-4 text-emerald-500" /> {tech}
-              </span>
-            ))}
+                Open live project <ExternalLink aria-hidden="true" className="h-4 w-4" />
+              </a>
+            ) : null}
           </div>
-          {project.liveUrl ? (
-            <a
-              href={project.liveUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-2 text-emerald-700 font-semibold hover:text-emerald-800"
-            >
-              Open live project <ExternalLink className="w-4 h-4" />
-            </a>
-          ) : null}
         </div>
-      </div>
 
-      {cover ? (
-        <div className="relative w-full aspect-[21/9] min-h-[220px] max-h-[520px] bg-slate-950 border-b border-slate-200">
-          <Image
-            src={cover}
-            alt={`${project.title} product surface`}
-            fill
-            priority
-            className="object-cover object-top"
-            sizes="100vw"
+        {project.images.length ? (
+          <ProjectStage
+            project={project}
+            index={position}
+            eager
+            className="mt-12 aspect-[4/3] rounded-[2rem] lg:mt-16 lg:aspect-[16/8]"
           />
-        </div>
-      ) : null}
+        ) : null}
 
-      {project.metrics.length ? (
-        <div className="shell mt-12 grid sm:grid-cols-3 gap-6">
-          {project.metrics.map((metric) => (
-            <div
-              key={metric.label}
-              className="rounded-2xl bg-white border border-slate-100 p-6"
-            >
-              <p className="text-2xl font-extrabold text-slate-900">{metric.value}</p>
-              <p className="text-sm text-slate-500 mt-1">{metric.label}</p>
-            </div>
-          ))}
-        </div>
-      ) : null}
-
-      {project.before && project.after ? (
-        <div className="shell mt-12">
-          <div className="grid md:grid-cols-2 gap-4 rounded-[1.75rem] border border-slate-200 bg-white overflow-hidden">
-            <div className="p-6 md:p-8 border-b md:border-b-0 md:border-r border-slate-100 bg-slate-50/80">
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400 mb-3">
-                Before
-              </p>
-              <p className="text-slate-700 leading-relaxed">{project.before}</p>
-            </div>
-            <div className="p-6 md:p-8">
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-emerald-600 mb-3">
-                After
-              </p>
-              <p className="text-slate-700 leading-relaxed">{project.after}</p>
-            </div>
-          </div>
-        </div>
-      ) : null}
-
-      <div className="shell mt-16 grid md:grid-cols-3 gap-10">
-        {(["challenge", "approach", "outcome"] as const)
-          .filter((part) => project[part].trim())
-          .map((part) => (
-            <section key={part}>
-              <h2 className="mb-3 text-sm font-bold uppercase tracking-wider text-emerald-600">
-                {part}
-              </h2>
-              <p className="text-slate-600 leading-relaxed">{project[part]}</p>
-            </section>
-          ))}
-      </div>
-
-      {project.role ? (
-        <p className="shell mt-8 text-sm text-slate-500">Role: {project.role}.</p>
-      ) : null}
-
-      {gallery.length > 0 ? (
-        <div className="shell mt-16">
-          <h2 className="text-2xl font-bold text-slate-900 mb-8">Gallery</h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-            {gallery.map((img, index) => (
-              <div
-                key={img}
-                className={`relative overflow-hidden rounded-2xl bg-white border border-slate-200 shadow-sm aspect-[4/3] ${index === 0 && gallery.length > 1 ? "" : ""}`}
-              >
-                <Image
-                  src={img}
-                  alt={`${project.title} screenshot ${index + 2}`}
-                  fill
-                  className="object-contain p-4"
-                  sizes="(min-width: 768px) 50vw, 100vw"
-                />
+        {facts.length ? (
+          <dl className="mt-10 grid gap-x-10 gap-y-6 sm:grid-cols-2 lg:grid-cols-4">
+            {facts.map(([label, value]) => (
+              <div key={label}>
+                <dt className="text-xl text-muted">{label}</dt>
+                <dd className="mt-1.5 text-[1.375rem] font-medium leading-8 text-ink">{value}</dd>
               </div>
             ))}
-          </div>
+          </dl>
+        ) : null}
+      </div>
+
+      {project.metrics.length ? (
+        <div className="shell mt-16 lg:mt-24">
+          <dl className={`grid gap-x-10 gap-y-10 rounded-[2rem] p-8 sm:grid-cols-2 lg:grid-flow-col lg:auto-cols-fr lg:grid-cols-none lg:p-12 ${tint.soft}`}>
+            {project.metrics.map((metric) => (
+              <div key={metric.label} className="flex flex-col-reverse justify-end gap-2">
+                <dt className="text-lg leading-7 text-body">{metric.label}</dt>
+                <dd className="font-display text-[clamp(2rem,3.4vw,4rem)] font-semibold leading-none tracking-[-0.025em] text-ink">
+                  {metric.value}
+                </dd>
+              </div>
+            ))}
+          </dl>
         </div>
       ) : null}
 
-      <div className="shell mt-16 rounded-3xl bg-slate-900 text-white p-8 md:p-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div>
-          <h2 className="text-2xl font-bold mb-2">Start a similar project</h2>
-          <p className="text-slate-300">
-            Same shape of problem? Send a brief. {site.responseSla}
-          </p>
-        </div>
-        <TrackLink
-          href="/book"
-          event="cta_book_case_study"
-          eventData={{ project: project.slug }}
-          className="inline-flex items-center gap-2 bg-brand hover:bg-emerald-800 text-white px-6 py-3 rounded-full font-medium"
-        >
-          Book a consultation <ArrowRight className="w-4 h-4" />
-        </TrackLink>
+      <div className="shell mt-16 lg:mt-24">
+        {story.map(([title, text]) => (
+          <section
+            key={title}
+            className="grid gap-4 border-t border-line py-10 lg:grid-cols-[1fr_2fr] lg:gap-20 lg:py-14"
+          >
+            <h2 className="title-card text-ink">{title}</h2>
+            <p className="body-lg max-w-[52rem] text-body">{text}</p>
+          </section>
+        ))}
       </div>
 
-      {related.length > 0 ? (
-        <div className="shell mt-16">
-          <h2 className="text-2xl font-bold text-slate-900 mb-6">Related work</h2>
-          <div className="grid md:grid-cols-2 gap-6">
-            {related.map((item) => (
-              <TrackLink
-                key={item.slug}
-                href={`/portfolio/${item.slug}`}
-                event="case_study_related"
-                eventData={{ project: item.slug }}
-                className="bg-white rounded-2xl border border-slate-100 p-5 hover:shadow-lg transition-shadow"
-              >
-                <p className="text-xs font-bold uppercase tracking-wider text-emerald-600 mb-2">
-                  {item.industry}
-                </p>
-                <p className="text-lg font-bold text-slate-900">{item.title}</p>
-                <p className="text-sm text-slate-500 mt-2">{item.summary}</p>
-              </TrackLink>
-            ))}
+      {project.before && project.after ? (
+        <dl className="shell grid gap-6 md:grid-cols-2">
+          {[
+            ["Before", project.before],
+            ["After", project.after],
+          ].map(([label, text]) => (
+            <div key={label} className="rounded-[2rem] border border-line bg-white p-8">
+              <dt className="title-item text-ink">{label}</dt>
+              <dd className="mt-3 text-lg leading-7 text-body">{text}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+
+      {screens.length ? (
+        <section className="shell mt-16 lg:mt-24">
+          <h2 className="display-section text-ink">Inside the product</h2>
+          <ul className="mt-10 grid gap-x-8 gap-y-12 md:grid-cols-2 lg:mt-14">
+            {screens.map((src, index) => {
+              // An odd number of screens opens with one full-width screen.
+              const full = index === 0 && screens.length % 2 === 1;
+              const caption = project.imageInfo?.[src]?.caption;
+              return (
+                <li key={src} className={full ? "md:col-span-2" : ""}>
+                  <figure>
+                    <div className={`rounded-[2rem] p-[5%] ${tint.stage}`}>
+                      <BrowserShot
+                        src={src}
+                        alt={altOf(project, src)}
+                        sizes={full ? "(min-width: 1024px) 80vw, 90vw" : "(min-width: 768px) 42vw, 90vw"}
+                      />
+                    </div>
+                    {caption ? (
+                      <figcaption className="title-item mt-5 max-w-[34rem] text-ink">
+                        {caption}
+                      </figcaption>
+                    ) : null}
+                  </figure>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
+
+      {phones.length > 1 ? (
+        <section className="shell mt-16 lg:mt-24">
+          <div className={`overflow-hidden rounded-[2rem] px-6 pt-10 lg:px-16 lg:pt-16 ${tint.soft}`}>
+            <h2 className="title-card text-center text-ink">The same product on a phone</h2>
+            <ul className="no-scrollbar mt-10 flex snap-x snap-mandatory gap-6 overflow-x-auto pb-10 sm:justify-center lg:gap-14 lg:pb-16">
+              {phones.map((src) => (
+                <li key={src} className="w-52 shrink-0 snap-center lg:w-72">
+                  <PhoneShot src={src} alt={altOf(project, src)} sizes="18rem" />
+                </li>
+              ))}
+            </ul>
           </div>
+        </section>
+      ) : null}
+
+      {project.tech.length ? (
+        <div className="shell mt-16 flex flex-wrap items-center gap-2.5">
+          <h2 className="mr-3 text-lg font-medium text-ink">Built with</h2>
+          {project.tech.map((tech) => (
+            <Chip key={tech}>{tech}</Chip>
+          ))}
         </div>
+      ) : null}
+
+      <div className="shell mt-16 lg:mt-24">
+        <div className="flex flex-col items-start justify-between gap-8 rounded-[2rem] bg-deep p-8 lg:flex-row lg:items-center lg:p-14">
+          <div>
+            <h2 className="title-card text-white">Planning something similar?</h2>
+            <p className="body-lg mt-3 text-emerald-100">{site.responseSla}</p>
+          </div>
+          <TrackLink
+            href="/book"
+            event="cta_book_case_study"
+            eventData={{ project: project.slug }}
+            className={pillClass("onDeep")}
+          >
+            Book a consultation
+            <PillDot variant="onDeep" />
+          </TrackLink>
+        </div>
+      </div>
+
+      {related.length ? (
+        <section className="shell mt-16 lg:mt-24">
+          <h2 className="title-card text-ink">More work</h2>
+          <ul className="mt-8 grid gap-6 md:grid-cols-2">
+            {related.map((item) => (
+              <li key={item.slug}>
+                <ProjectCard
+                  project={item}
+                  index={all.indexOf(item)}
+                  event="case_study_related"
+                />
+              </li>
+            ))}
+          </ul>
+        </section>
       ) : null}
 
       <script

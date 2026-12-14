@@ -6,6 +6,7 @@ import Portfolio from "@/components/Portfolio";
 import Industries from "@/components/Industries";
 import AiSection from "@/components/AiSection";
 import UiShowcase, { type Shot } from "@/components/UiShowcase";
+import { altOf, frameOf } from "@/components/ProjectStage";
 import Process from "@/components/Process";
 import WhyUs from "@/components/WhyUs";
 import Testimonials from "@/components/Testimonials";
@@ -25,8 +26,9 @@ export default async function Home() {
   const shots: Shot[] = [];
   for (let round = 0; round < 4 && shots.length < 9; round += 1) {
     for (const project of projects) {
-      const src = project.images[round];
-      if (src && shots.length < 9) shots.push({ src, alt: `${project.title} screen` });
+      // Phone screens are too tall for the landscape slots.
+      const src = project.images.filter((image) => frameOf(project, image) !== "phone")[round];
+      if (src && shots.length < 9) shots.push({ src, alt: altOf(project, src) });
     }
   }
 

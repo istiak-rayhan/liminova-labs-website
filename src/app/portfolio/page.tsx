@@ -1,62 +1,62 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
+import ProjectStage, { tintOf } from "@/components/ProjectStage";
+import { ArrowBadge, Chip } from "@/components/ui";
 import { getPublishedProjects } from "@/lib/cms";
 import { pageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = pageMetadata(
   "/portfolio",
   "Work",
-  "Flutter, Next.js, and LMS work from Liminova Labs: B-FRENCH, PrimexN, Prep-Civique, UrbanRide, and Livira Fashion.",
+  "Case studies from Liminova Labs: learning platforms, exam prep apps, inventory software, restaurant POS and online stores.",
 );
 
 export default async function PortfolioIndexPage() {
   const projects = await getPublishedProjects();
 
   return (
-    <main className="pb-24">
-      <div className="shell pt-16">
-        <p className="text-sm font-bold uppercase tracking-wider text-emerald-600 mb-4">
-          Portfolio
-        </p>
-        <h1 className="display-section text-ink mb-6">
-          Selected work
+    <main className="shell pb-24 pt-16">
+      <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between lg:gap-20">
+        <h1 className="display-section text-ink">
+          Selected <span className="text-grad">work</span>
         </h1>
-        <p className="text-lg text-slate-600 max-w-2xl mb-14">
-          Flagship platforms across learning, inventory SaaS, civic prep,
-          mobility, and retail. Challenge, approach, and outcome — not a
-          screenshot dump.
+        <p className="body-lg text-body lg:max-w-[34rem]">
+          Products we designed and built, shown through their real screens.
         </p>
-
-        <div className="grid md:grid-cols-2 gap-8">
-          {projects.map((project) => (
-            <Link
-              key={project.slug}
-              href={`/portfolio/${project.slug}`}
-              className={`group bg-white/90 rounded-[1.75rem] border border-slate-200/80 p-6 hover:shadow-xl transition-shadow ${project.featured ? "md:col-span-2" : ""}`}
-            >
-              <div
-                className={`relative overflow-hidden rounded-2xl bg-slate-100 mb-6 ${project.featured ? "aspect-[16/8]" : "aspect-video"}`}
-              >
-                <Image
-                  src={project.images[0]}
-                  alt={project.title}
-                  fill
-                  className="object-cover group-hover:scale-105 transition-transform duration-700"
-                  sizes="(min-width: 768px) 50vw, 100vw"
-                />
-              </div>
-              <p className="text-sm font-bold text-emerald-600 uppercase tracking-wider mb-2">
-                {project.industry} · {project.year}
-              </p>
-              <h2 className="font-display text-2xl font-bold text-slate-900 mb-2 group-hover:text-emerald-600">
-                {project.title}
-              </h2>
-              <p className="text-slate-600">{project.summary}</p>
-            </Link>
-          ))}
-        </div>
       </div>
+
+      <ul className="mt-12 flex flex-col gap-6 lg:mt-16 lg:gap-8">
+        {projects.map((project, index) => (
+          <li key={project.slug}>
+            <Link
+              href={`/portfolio/${project.slug}`}
+              className={`group grid overflow-hidden rounded-[2rem] border border-line transition-colors hover:border-accent-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand lg:grid-cols-[5fr_8fr] ${tintOf(project, index).soft}`}
+            >
+              <div className="flex flex-col gap-6 p-6 lg:p-10">
+                <div className="flex items-start justify-between gap-4">
+                  <h2 className="font-display text-[clamp(2rem,3.6vw,4.25rem)] font-semibold leading-none tracking-[-0.025em] text-ink">
+                    {project.title}
+                  </h2>
+                  <ArrowBadge />
+                </div>
+                <p className="body-lg line-clamp-4 text-body">
+                  {project.proofLine || project.summary}
+                </p>
+                <div className="mt-auto flex flex-wrap gap-2">
+                  <Chip>{project.category}</Chip>
+                  {project.year ? <Chip>{project.year}</Chip> : null}
+                </div>
+              </div>
+              <ProjectStage
+                project={project}
+                index={index}
+                eager={index === 0}
+                className="aspect-[16/10.5] lg:aspect-[16/9.5]"
+              />
+            </Link>
+          </li>
+        ))}
+      </ul>
     </main>
   );
 }

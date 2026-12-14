@@ -5,6 +5,7 @@ import Image from "next/image";
 import { ArrowLeft, ArrowRight, Plus, Star, Upload, X } from "lucide-react";
 import { SaveBar, useDraft, type SaveSection } from "@/components/admin/ProjectDraft";
 import { Field, ui } from "@/components/admin/kit";
+import { projectTints, type ProjectFrame, type ProjectImageInfo } from "@/data/projects";
 import type { CmsProject } from "@/lib/cms-types";
 
 // The hosting platform refuses uploads above 4.5 MB before our code sees them.
@@ -29,6 +30,9 @@ const websiteOf = (project: CmsProject) => ({
   tech: project.tech.join(", "),
   metrics: project.metrics.map(({ label, value }) => ({ label, value })),
   images: project.images,
+  imageInfo: project.imageInfo ?? {},
+  proofLine: project.proofLine ?? "",
+  tint: project.tint ?? ("" as const),
 });
 
 type Draft = ReturnType<typeof websiteOf>;
@@ -80,6 +84,9 @@ export default function ProjectWebsite({
     images.splice(to, 0, item);
     set("images", images);
   };
+
+  const describe = (src: string, patch: ProjectImageInfo) =>
+    set("imageInfo", { ...draft.imageInfo, [src]: { ...draft.imageInfo[src], ...patch } });
 
   const line = (key: TextKey, label: string, hint?: string) => (
     <Field label={label} hint={hint}>
@@ -141,7 +148,8 @@ export default function ProjectWebsite({
           <div>
             <h2 className={ui.heading}>Images</h2>
             <p className="mt-1 text-[0.95rem] text-slate-600">
-              The first one is the cover. JPG, PNG or WebP, up to 4 MB each.
+              The first browser image and the first phone image make the cover. JPG, PNG or WebP, up
+              to 4 MB each.
             </p>
           </div>
           <label className={`${ui.light} cursor-pointer focus-within:ring-4 focus-within:ring-emerald-100`}>
@@ -180,6 +188,27 @@ export default function ProjectWebsite({
                       Cover
                     </span>
                   ) : null}
+                </div>
+                <div className="grid grid-cols-[1fr_7.5rem] gap-2 p-2.5 pb-1">
+                  <input
+                    aria-label={`Caption for image ${index + 1}`}
+                    placeholder="What this screen shows"
+                    maxLength={160}
+                    value={draft.imageInfo[image]?.caption ?? ""}
+                    onChange={(event) => describe(image, { caption: event.target.value })}
+                    className={`${ui.input} h-11`}
+                  />
+                  <select
+                    aria-label={`Frame for image ${index + 1}`}
+                    value={draft.imageInfo[image]?.frame ?? "browser"}
+                    onChange={(event) =>
+                      describe(image, { frame: event.target.value as ProjectFrame })
+                    }
+                    className={`${ui.input} h-11`}
+                  >
+                    <option value="browser">Browser</option>
+                    <option value="phone">Phone</option>
+                  </select>
                 </div>
                 <div className="flex items-center gap-1 p-1.5">
                   <button
@@ -232,6 +261,7 @@ export default function ProjectWebsite({
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
         <section className={`${ui.card} flex flex-col gap-4`}>
           <h2 className={ui.heading}>Story</h2>
+          {line("proofLine", "Proof line", "One short result for the project card, such as a real number. Up to 120 characters.")}
           {area("summary", "Summary", 3)}
           {area("challenge", "Challenge")}
           {area("approach", "Approach")}
@@ -248,6 +278,20 @@ export default function ProjectWebsite({
             {line("year", "Year")}
             {line("role", "Our role")}
           </div>
+          <Field label="Background colour" hint="Shown behind the screens.">
+            <select
+              value={draft.tint}
+              onChange={(event) => set("tint", event.target.value as Draft["tint"])}
+              className={`${ui.input} h-11`}
+            >
+              {draft.tint ? null : <option value="">Automatic</option>}
+              {projectTints.map((tint) => (
+                <option key={tint} value={tint}>
+                  {tint[0].toUpperCase() + tint.slice(1)}
+                </option>
+              ))}
+            </select>
+          </Field>
           {line("liveUrl", "Live address", "Starts with https://")}
           {line("tech", "Tech", "Separate with commas.")}
           {line("slug", "Web address", `liminovalabs.io/portfolio/${draft.slug}. Changing it breaks old links.`)}

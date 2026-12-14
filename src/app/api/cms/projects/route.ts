@@ -10,6 +10,7 @@ import {
   withoutCommercial,
 } from "@/lib/cms";
 import type { CmsProject, MoneyCurrency, ProjectStatus } from "@/lib/cms-types";
+import { projectFrames, projectTints, type ProjectImageInfo } from "@/data/projects";
 import { statusLabels } from "@/lib/report";
 
 type Fields = Record<string, unknown>;
@@ -68,6 +69,23 @@ function overviewPatch(fields: Fields, mayUsePipeline: boolean, tasksOnly: boole
   return defined(patch);
 }
 
+/** Keeps captions and frames only for images that are still on the project. */
+function imageInfo(value: unknown, images: string[]) {
+  if (!value || typeof value !== "object") return undefined;
+  const given = value as Record<string, Fields | undefined>;
+  const result: Record<string, ProjectImageInfo> = {};
+  for (const src of images) {
+    if (!Object.hasOwn(given, src)) continue;
+    const item = given[src] ?? {};
+    const info = defined({
+      caption: text(item, "caption", 160) || undefined,
+      frame: projectFrames.find((frame) => frame === item.frame),
+    });
+    if (Object.keys(info).length) result[src] = info;
+  }
+  return result;
+}
+
 function websitePatch(fields: Fields): Partial<CmsProject> | { error: string } {
   const liveUrl = text(fields, "liveUrl", 400);
   if (liveUrl && !/^https?:\/\//i.test(liveUrl)) {
@@ -98,6 +116,9 @@ function websitePatch(fields: Fields): Partial<CmsProject> | { error: string } {
           .slice(0, 6)
       : undefined,
     images,
+    imageInfo: images ? imageInfo(fields.imageInfo, images) : undefined,
+    proofLine: text(fields, "proofLine", 120),
+    tint: projectTints.find((tint) => tint === fields.tint),
     liveUrl,
     published: typeof fields.published === "boolean" ? fields.published : undefined,
     featured: typeof fields.featured === "boolean" ? fields.featured : undefined,

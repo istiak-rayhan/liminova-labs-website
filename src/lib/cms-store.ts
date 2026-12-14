@@ -107,11 +107,47 @@ function enrichFromSeed(store: CmsStore): CmsStore {
   };
 }
 
+/**
+ * One-time upgrade: B-FRENCH entries from before device frames existed take the
+ * rewritten case study and new screens. Anything saved since then is left alone.
+ */
+function refreshBfrench(store: CmsStore): CmsStore {
+  const seed = createSeedStore().projects.find((project) => project.slug === "bfrench");
+  if (!seed) return store;
+  return {
+    ...store,
+    projects: store.projects.map((project) => {
+      const old =
+        project.slug === "bfrench" &&
+        !project.imageInfo &&
+        project.images.includes("/projects/bfrench-web.png");
+      if (!old) return project;
+      return {
+        ...project,
+        clientLine: seed.clientLine,
+        proofLine: seed.proofLine,
+        summary: seed.summary,
+        challenge: seed.challenge,
+        approach: seed.approach,
+        outcome: seed.outcome,
+        before: "",
+        after: "",
+        role: seed.role,
+        metrics: seed.metrics,
+        tech: seed.tech,
+        images: seed.images,
+        imageInfo: seed.imageInfo,
+        tint: seed.tint,
+      };
+    }),
+  };
+}
+
 /** Fills in missing fields. Reading never writes; the next save stores the result. */
 function prepare(raw: CmsStore | null): CmsStore {
   if (!raw) return createSeedStore();
   if (raw.version !== 1 || !Array.isArray(raw.projects)) throw new Error("Unknown data version");
-  return enrichFromSeed(normalizeStore(raw));
+  return refreshBfrench(enrichFromSeed(normalizeStore(raw)));
 }
 
 async function loadStore(): Promise<CmsStore> {

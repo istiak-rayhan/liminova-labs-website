@@ -68,6 +68,9 @@ export function cmsProjectToPublic(project: CmsProject): Project {
     tech: project.tech,
     images: project.images.length ? project.images : ["/projects/bfrench1.jpg"],
     liveUrl: project.liveUrl || undefined,
+    proofLine: project.proofLine || undefined,
+    tint: project.tint,
+    imageInfo: project.imageInfo,
   };
 }
 

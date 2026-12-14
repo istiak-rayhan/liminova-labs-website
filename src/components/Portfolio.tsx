@@ -1,14 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Image from "next/image";
-import Link from "next/link";
 import { ArrowLeft, ArrowRight } from "lucide-react";
-import { ArrowBadge, Chip, PillLink, SectionHead } from "@/components/ui";
-import { track } from "@/lib/track";
+import ProjectCard from "@/components/ProjectCard";
+import { PillLink, SectionHead } from "@/components/ui";
 import type { Project } from "@/data/projects";
-
-const tints = ["bg-mint", "bg-ice", "bg-sand", "bg-lime"];
 
 /**
  * Selected work as a full-width carousel: swipe on touch, drag with a mouse,
@@ -95,35 +91,7 @@ export default function Portfolio({ projects }: { projects: Project[] }) {
       >
         {projects.map((project, index) => (
           <li key={project.slug} className="w-[min(84vw,32.5rem)] shrink-0 snap-start">
-            <Link
-              href={`/portfolio/${project.slug}`}
-              draggable={false}
-              onClick={() => track("portfolio_case_study", { slug: project.slug })}
-              className={`group flex h-full flex-col gap-6 rounded-[2rem] border border-line p-6 transition-colors hover:border-accent-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand lg:p-8 ${tints[index % tints.length]}`}
-            >
-              <div className="flex items-start justify-between gap-4">
-                <div className="flex flex-col gap-2">
-                  <h3 className="title-card text-ink">{project.title}</h3>
-                  <p className="line-clamp-2 text-lg leading-7 text-body">{project.summary}</p>
-                </div>
-                <ArrowBadge />
-              </div>
-              <div className="relative aspect-[4/3.3] overflow-hidden rounded-[1.25rem] border border-line bg-white">
-                {project.images[0] ? (
-                  <Image
-                    src={project.images[0]}
-                    alt={`${project.title} screen`}
-                    fill
-                    draggable={false}
-                    className="object-cover object-top transition-transform duration-700 group-hover:scale-[1.04]"
-                    sizes="(min-width: 1024px) 30rem, 84vw"
-                  />
-                ) : null}
-              </div>
-              <div className="mt-auto">
-                <Chip>{project.category}</Chip>
-              </div>
-            </Link>
+            <ProjectCard project={project} index={index} />
           </li>
         ))}
       </ul>

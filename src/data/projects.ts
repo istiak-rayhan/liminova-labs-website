@@ -3,6 +3,14 @@ export type ProjectMetric = {
   value: string;
 };
 
+export const projectTints = ["mint", "ice", "sand", "lime", "lilac"] as const;
+export type ProjectTint = (typeof projectTints)[number];
+
+export const projectFrames = ["browser", "phone"] as const;
+export type ProjectFrame = (typeof projectFrames)[number];
+
+export type ProjectImageInfo = { caption?: string; frame?: ProjectFrame };
+
 export type Project = {
   slug: string;
   title: string;
@@ -24,42 +32,61 @@ export type Project = {
   tech: string[];
   images: string[];
   liveUrl?: string;
+  /** One short result shown on cards. Falls back to the summary. */
+  proofLine?: string;
+  /** Background colour behind the screens. */
+  tint?: ProjectTint;
+  /** Caption and device frame per image address. */
+  imageInfo?: Record<string, ProjectImageInfo>;
 };
 
 export const projects: Project[] = [
   {
     slug: "bfrench",
     title: "B-FRENCH",
-    clientLine: "Language institute — full learning ecosystem for Bangla speakers in France",
+    clientLine: "TORC Digital",
     category: "EdTech / LMS",
     industry: "EdTech",
     year: "2024–2025",
     featured: true,
+    proofLine: "1,312 students preparing for French and civic exams on one platform.",
     summary:
-      "A complete custom-built ecosystem: learner web app, Flutter mobile, and a 4-role dashboard covering courses, enrollments, exams, and operations.",
+      "A learning platform for Bangla speakers in France, with recorded courses, live Zoom classes, mock exams and the admin panel that runs it all.",
     challenge:
-      "The institute needed one product for French language and civic-exam preparation — not a generic course marketplace. Learners, instructors, and admins each needed a real surface: catalog, live Zoom entry, practice, payments, and back-office control.",
+      "Bangla speakers settling in France need French and the civic exam for their residence papers. B-French was teaching both, but classes, enrolments and practice exams sat in separate tools, with nothing that learners or staff could treat as one product.",
     approach:
-      "We engineered a full stack: a dark-mode Next.js learner web app, Flutter mobile clients, and a multi-role admin (overview, users, courses, enrollments, gradebook, exam banks, site content). Live sessions, recorded catalogs, and progress share one product model.",
+      "We designed and built one platform around three tracks: French language, civic exam and live classes. Learners find a course, follow the lessons and take timed mock exams on a computer or phone, in English, Bangla or French. Staff manage users, courses, enrolments, grades and exam banks from one admin panel.",
     outcome:
-      "A production LMS ecosystem live at b-french-web — web, mobile, and operations in one accountable build instead of bolted-together tools.",
-    before:
-      "Scattered tools for classes, enrollments, and exams — no single learner or admin product.",
-    after:
-      "One LMS: Next.js learner web, Flutter mobile, and a 4-role operations dashboard in production.",
-    role: "Product design and full-stack platform engineering",
+      "The platform holds 1,312 students and 1,059 active enrolments, with 22 courses published. The web version is live today. The mobile app comes next on Google Play and the App Store.",
+    role: "Product design and full-stack engineering",
     metrics: [
-      { value: "4 roles", label: "Admin surfaces shipped" },
-      { value: "Web + mobile", label: "Learner clients live" },
-      { value: "1 product", label: "Courses, exams, ops together" },
+      { value: "1,312", label: "Students on the platform" },
+      { value: "1,059", label: "Active enrolments" },
+      { value: "919", label: "Lessons" },
+      { value: "3", label: "Languages: English, Bangla, French" },
     ],
-    tech: ["Next.js", "Flutter", "Node.js", "REST API", "Payment Gateway"],
+    tech: ["Next.js", "Flutter", "Node.js", "REST API"],
     images: [
-      "/projects/bfrench-web.png",
-      "/projects/bfrench-admin.png",
-      "/projects/bfrench2.jpg",
-      "/projects/bfrench3.jpg",
+      "/projects/bfrench/popular.webp",
+      "/projects/bfrench/phone-course.webp",
+      "/projects/bfrench/tracks.webp",
+      "/projects/bfrench/course.webp",
+      "/projects/bfrench/admin.webp",
+      "/projects/bfrench/books.webp",
+      "/projects/bfrench/phone-home.webp",
+      "/projects/bfrench/phone-popular.webp",
     ],
+    imageInfo: {
+      "/projects/bfrench/popular.webp": { caption: "Popular courses, with lesson counts and ratings" },
+      "/projects/bfrench/phone-course.webp": { caption: "Course page", frame: "phone" },
+      "/projects/bfrench/tracks.webp": { caption: "Learners start by choosing what they need to prepare for" },
+      "/projects/bfrench/course.webp": { caption: "Each course shows its lessons, quizzes and video hours before enrolment" },
+      "/projects/bfrench/admin.webp": { caption: "Staff see students, enrolments and courses on one screen" },
+      "/projects/bfrench/books.webp": { caption: "The institute’s own books sit next to its courses" },
+      "/projects/bfrench/phone-home.webp": { caption: "Home", frame: "phone" },
+      "/projects/bfrench/phone-popular.webp": { caption: "Popular courses", frame: "phone" },
+    },
+    tint: "lilac",
     liveUrl: "https://b-french-web.vercel.app/en",
   },
   {
@@ -156,6 +183,12 @@ export const projects: Project[] = [
       "/projects/Journey.png",
       "/projects/pickup-1.png",
     ],
+    imageInfo: {
+      "/projects/Home.png": { caption: "Home", frame: "phone" },
+      "/projects/Onboarding.png": { caption: "Onboarding", frame: "phone" },
+      "/projects/Journey.png": { caption: "Journey completed", frame: "phone" },
+      "/projects/pickup-1.png": { caption: "Live trip on the map", frame: "phone" },
+    },
   },
   {
     slug: "livira-fashion",

@@ -1,93 +1,52 @@
-"use client";
-
-import { motion, useReducedMotion } from "framer-motion";
-import { ArrowUpRight } from "lucide-react";
-import Link from "next/link";
-import BookingSteps from "@/components/BookingSteps";
-import HeroVisual from "@/components/HeroVisual";
+import HeroArt from "@/components/HeroArt";
+import { Chip, PillLink } from "@/components/ui";
 import { getBookingHref, site } from "@/data/site";
-import { track } from "@/lib/track";
+
+const proof = [
+  { value: "5", label: "platforms in production" },
+  { value: "6", label: "industries shipped" },
+  { value: "1 day", label: "typical first reply" },
+];
 
 export default function Hero() {
-  const reduceMotion = useReducedMotion();
-  const initial = reduceMotion ? false : { opacity: 0, y: 20 };
-
   return (
-    <section className="relative min-h-[calc(100svh-5rem)] flex items-center overflow-hidden">
-      <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-emerald-200/35 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-1/4 right-1/4 w-[30rem] h-[30rem] bg-teal-100/35 rounded-full blur-3xl pointer-events-none" />
-
-      <div className="relative z-10 max-w-7xl mx-auto px-6 py-16 lg:py-20 grid lg:grid-cols-2 gap-14 lg:gap-16 items-center">
-        <div>
-          <motion.p
-            initial={initial}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.55, ease: "easeOut" }}
-            className="font-display text-emerald-700 text-sm font-semibold tracking-[0.08em] uppercase mb-5"
-          >
-            {site.name}
-          </motion.p>
-
-          <motion.h1
-            initial={initial}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.55, delay: 0.08, ease: "easeOut" }}
-            className="font-display text-4xl sm:text-5xl lg:text-[3.35rem] font-semibold text-slate-900 leading-[1.12] mb-6"
-          >
-            We design, ship, and grow the platforms that become your product
-            business.
-          </motion.h1>
-
-          <motion.p
-            initial={initial}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.55, delay: 0.16, ease: "easeOut" }}
-            className="text-lg text-slate-600 max-w-xl mb-8 leading-8"
-          >
-            Flutter and Next.js products first. Then SEO and Meta Ads — only when
-            the funnel can convert. Dhaka-based, serving globally.
-          </motion.p>
-
-          <motion.div
-            initial={initial}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.55, delay: 0.24, ease: "easeOut" }}
-            className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4"
-          >
-            <Link
-              href={getBookingHref()}
-              onClick={() => track("cta_book_hero")}
-              className="px-8 py-4 bg-emerald-500 hover:bg-emerald-600 text-white rounded-full font-medium text-lg transition-all shadow-lg shadow-emerald-200/80 flex items-center justify-center gap-2"
-            >
+    <section className="relative overflow-hidden">
+      <div className="shell grid items-center gap-10 pb-14 pt-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:gap-8 lg:pb-20 lg:pt-12">
+        <div className="flex flex-col items-start gap-7 lg:gap-9">
+          <Chip>Software studio · {site.location}</Chip>
+          <h1 className="display-hero text-ink">
+            We design, ship
+            <br />
+            and grow
+            <br />
+            <span className="text-grad">
+              product
+              <br />
+              platforms.
+            </span>
+          </h1>
+          <p className="body-lg max-w-[40rem] text-body">
+            Web apps, Flutter clients, admin panels and LMS platforms for founders and agencies.
+            Growth work starts only once the product can convert.
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <PillLink href={getBookingHref()} event="cta_book_hero">
               Book a consultation
-              <ArrowUpRight className="w-5 h-5" />
-            </Link>
-            <Link
-              href="/#contact"
-              onClick={() => track("cta_brief_hero")}
-              className="px-8 py-4 text-slate-700 hover:text-emerald-700 font-medium text-lg transition-colors flex items-center justify-center"
-            >
-              Or send a brief
-            </Link>
-          </motion.div>
-
-          <motion.div
-            initial={initial}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.55, delay: 0.32, ease: "easeOut" }}
-          >
-            <BookingSteps compact />
-          </motion.div>
+            </PillLink>
+            <PillLink href="/#contact" variant="secondary" event="cta_brief_hero">
+              Send a brief
+            </PillLink>
+          </div>
+          <dl className="flex flex-wrap gap-x-10 gap-y-3">
+            {proof.map((item) => (
+              <div key={item.label} className="flex items-baseline gap-2.5">
+                <dt className="order-2 text-base text-muted">{item.label}</dt>
+                <dd className="title-item order-1 text-ink">{item.value}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
-
-        <motion.div
-          initial={reduceMotion ? false : { opacity: 0, y: 24 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7, delay: 0.18, ease: "easeOut" }}
-          className="pb-6 lg:pb-0"
-        >
-          <HeroVisual />
-        </motion.div>
+        <HeroArt />
       </div>
     </section>
   );

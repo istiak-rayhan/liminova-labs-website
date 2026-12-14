@@ -1,14 +1,13 @@
 import type { Metadata } from "next";
 import Hero from "@/components/Hero";
 import TechMarquee from "@/components/TechMarquee";
-import ProofStrip from "@/components/ProofStrip";
-import BuiltFor from "@/components/BuiltFor";
-import StartHere from "@/components/StartHere";
 import Services from "@/components/Services";
-import Industries from "@/components/Industries";
-import Engagement from "@/components/Engagement";
-import Process from "@/components/Process";
 import Portfolio from "@/components/Portfolio";
+import Industries from "@/components/Industries";
+import AiSection from "@/components/AiSection";
+import UiShowcase, { type Shot } from "@/components/UiShowcase";
+import Process from "@/components/Process";
+import WhyUs from "@/components/WhyUs";
 import Testimonials from "@/components/Testimonials";
 import FAQ from "@/components/FAQ";
 import Contact from "@/components/Contact";
@@ -22,18 +21,26 @@ export const metadata: Metadata = pageMetadata("/", site.title, site.description
 export default async function Home() {
   const projects = await getPublishedProjects();
 
+  // Screens for the floating showcase: one from each project first, then the rest.
+  const shots: Shot[] = [];
+  for (let round = 0; round < 4 && shots.length < 9; round += 1) {
+    for (const project of projects) {
+      const src = project.images[round];
+      if (src && shots.length < 9) shots.push({ src, alt: `${project.title} screen` });
+    }
+  }
+
   return (
     <>
       <Hero />
       <TechMarquee />
-      <ProofStrip />
-      <BuiltFor />
-      <StartHere />
       <Services />
-      <Industries />
-      <Engagement />
-      <Process />
       <Portfolio projects={projects} />
+      <Industries />
+      <AiSection />
+      <UiShowcase shots={shots} />
+      <Process />
+      <WhyUs />
       <Testimonials />
       <FAQ />
       <Contact />

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import nodemailer from "nodemailer";
 import { contactSchema } from "@/lib/contact-schema";
+import { checkAttachment, safeAttachmentName } from "@/lib/attachment";
 import { createLead } from "@/lib/cms";
 import { rateLimit } from "@/lib/rate-limit";
 import { site } from "@/data/site";
@@ -8,6 +9,22 @@ import { site } from "@/data/site";
 function clientKey(request: Request) {
   const forwarded = request.headers.get("x-forwarded-for");
   return forwarded?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "unknown";
+}
+
+/** The form posts multipart data (so a file can ride along); JSON is still accepted. */
+async function readSubmission(request: Request) {
+  const type = request.headers.get("content-type") ?? "";
+  if (!type.includes("multipart/form-data")) {
+    return { body: (await request.json()) as Record<string, unknown>, file: null as File | null };
+  }
+  const form = await request.formData();
+  const body: Record<string, unknown> = {};
+  for (const [key, value] of form.entries()) {
+    if (typeof value === "string") body[key] = value;
+  }
+  body.consent = body.consent === "true" || body.consent === "on";
+  const upload = form.get("attachment");
+  return { body, file: upload instanceof File && upload.size > 0 ? upload : null };
 }
 
 export async function POST(request: Request) {
@@ -20,7 +37,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = await request.json();
+    const { body, file } = await readSubmission(request);
 
     if (typeof body.website === "string" && body.website.length > 0) {
       return NextResponse.json({ success: true, message: "Received." }, { status: 200 });
@@ -32,7 +49,15 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: message }, { status: 400 });
     }
 
+    if (file) {
+      const problem = checkAttachment(file);
+      if (problem) {
+        return NextResponse.json({ success: false, error: problem }, { status: 400 });
+      }
+    }
+
     const data = parsed.data;
+    const attachmentName = file ? safeAttachmentName(file.name) : "";
 
     await createLead({
       name: data.name,
@@ -41,7 +66,9 @@ export async function POST(request: Request) {
       projectType: data.projectType,
       budget: data.budget,
       timeline: data.timeline,
-      message: data.message,
+      message: attachmentName
+        ? `${data.message}\n\nAttachment: ${attachmentName} (sent to the team inbox)`
+        : data.message,
     });
 
     if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
@@ -69,6 +96,7 @@ export async function POST(request: Request) {
       `Project type: ${data.projectType}`,
       `Budget: ${data.budget}`,
       `Timeline: ${data.timeline}`,
+      attachmentName ? `Attachment: ${attachmentName}` : "Attachment: none",
       "",
       "Project details:",
       data.message,
@@ -80,6 +108,15 @@ export async function POST(request: Request) {
       replyTo: data.email,
       subject: `New Liminova Labs inquiry from ${data.name} (${data.company})`,
       text,
+      attachments: file
+        ? [
+            {
+              filename: attachmentName,
+              content: Buffer.from(await file.arrayBuffer()),
+              contentType: file.type,
+            },
+          ]
+        : undefined,
     });
 
     await transporter.sendMail({

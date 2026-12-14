@@ -1,66 +1,60 @@
-"use client";
-
-import { motion, useReducedMotion } from "framer-motion";
-
 const technologies = [
   "Flutter & Dart",
   "Next.js",
-  "Python",
   "React",
-  "Node.js",
   "TypeScript",
-  "AI & ML",
-  "Meta Ads",
-  "SEO Optimization",
-  "Figma",
-  "REST APIs",
+  "Node.js",
+  "Python",
   "Tailwind CSS",
+  "Firebase",
+  "REST APIs",
+  "Stripe",
+  "Maps API",
+  "C# / .NET",
+  "WPF",
+  "AI & ML",
+  "OCR",
+  "Figma",
+  "SEO",
+  "Meta Ads",
 ];
 
-export default function TechMarquee() {
-  const reduceMotion = useReducedMotion();
-
-  if (reduceMotion) {
-    return (
-      <section className="py-8 bg-white border-b border-slate-100">
-        <div className="max-w-7xl mx-auto px-6 flex flex-wrap justify-center gap-x-8 gap-y-3">
-          {technologies.map((tech) => (
-            <span
-              key={tech}
-              className="text-sm font-extrabold text-slate-400 uppercase tracking-widest"
-            >
-              {tech}
-            </span>
-          ))}
-        </div>
-      </section>
-    );
-  }
-
+function Star() {
   return (
-    <section className="py-8 bg-white border-b border-slate-100 overflow-hidden relative flex items-center justify-center">
-      <div className="absolute left-0 top-0 bottom-0 w-24 z-10 bg-gradient-to-r from-white to-transparent pointer-events-none" />
-      <div className="absolute right-0 top-0 bottom-0 w-24 z-10 bg-gradient-to-l from-white to-transparent pointer-events-none" />
+    <svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4 shrink-0 text-accent lg:h-5 lg:w-5">
+      <path
+        fill="currentColor"
+        d="M12 1c.9 5.6 4.4 9.1 11 10-6.6.9-10.1 4.4-11 10-.9-5.6-4.4-9.1-11-10 6.6-.9 10.1-4.4 11-10Z"
+      />
+    </svg>
+  );
+}
 
-      <div className="flex w-full">
-        <motion.div
-          className="flex whitespace-nowrap gap-16 px-8 items-center"
-          animate={{ x: ["0%", "-50%"] }}
-          transition={{
-            repeat: Infinity,
-            ease: "linear",
-            duration: 30,
-          }}
-        >
-          {[...technologies, ...technologies, ...technologies].map((tech, index) => (
-            <span
-              key={`${tech}-${index}`}
-              className="text-lg md:text-xl font-extrabold text-slate-300 uppercase tracking-widest hover:text-emerald-500 transition-colors duration-300 cursor-default"
-            >
-              {tech}
-            </span>
-          ))}
-        </motion.div>
+function Row({ hidden = false }: { hidden?: boolean }) {
+  return (
+    <ul aria-hidden={hidden || undefined} className="flex shrink-0 items-center">
+      {technologies.map((tech) => (
+        <li key={tech} className="flex items-center">
+          <span className="title-item px-6 text-ink lg:px-9">{tech}</span>
+          <Star />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Scrolling technology strip. Pauses on hover; stands still for reduced motion. */
+export default function TechMarquee() {
+  return (
+    <section
+      aria-label="Technologies we build with"
+      className="marquee relative overflow-hidden border-y border-line bg-white py-6 lg:py-7"
+    >
+      <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-16 bg-gradient-to-r from-white to-transparent lg:w-40" />
+      <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-16 bg-gradient-to-l from-white to-transparent lg:w-40" />
+      <div className="marquee-track">
+        <Row />
+        <Row hidden />
       </div>
     </section>
   );

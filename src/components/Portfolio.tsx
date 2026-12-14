@@ -1,131 +1,160 @@
 "use client";
 
-import { motion, useReducedMotion } from "framer-motion";
-import { ExternalLink, ArrowRight } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import TrackLink from "@/components/TrackLink";
+import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowBadge, Chip, PillLink, SectionHead } from "@/components/ui";
+import { track } from "@/lib/track";
 import type { Project } from "@/data/projects";
 
-export default function Portfolio({ projects }: { projects: Project[] }) {
-  const reduceMotion = useReducedMotion();
-  const featured = projects.find((project) => project.featured) ?? projects[0];
-  const rest = projects.filter((project) => project.slug !== featured?.slug);
+const tints = ["bg-mint", "bg-ice", "bg-sand", "bg-lime"];
 
-  if (!featured) return null;
+/**
+ * Selected work as a full-width carousel: swipe on touch, drag with a mouse,
+ * or use the arrow buttons. Scrolling is native, so keyboard and trackpads work.
+ */
+export default function Portfolio({ projects }: { projects: Project[] }) {
+  const scroller = useRef<HTMLUListElement>(null);
+  const drag = useRef({ active: false, moved: false, startX: 0, startLeft: 0 });
+  const [progress, setProgress] = useState({ start: 0, size: 0.3 });
+  const [dragging, setDragging] = useState(false);
+
+  const measure = useCallback(() => {
+    const node = scroller.current;
+    if (!node) return;
+    const max = node.scrollWidth - node.clientWidth;
+    const size = Math.min(1, node.clientWidth / node.scrollWidth);
+    setProgress({ start: max > 0 ? (node.scrollLeft / max) * (1 - size) : 0, size });
+  }, []);
+
+  useEffect(() => {
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [measure]);
+
+  if (!projects.length) return null;
+
+  const step = (direction: 1 | -1) => {
+    const node = scroller.current;
+    if (!node) return;
+    const card = node.querySelector("li");
+    const width = card ? card.getBoundingClientRect().width + 24 : node.clientWidth * 0.8;
+    node.scrollBy({ left: direction * width, behavior: "smooth" });
+  };
 
   return (
-    <section id="portfolio" className="py-24 relative">
-      <div className="max-w-7xl mx-auto px-6 relative z-10">
-        <div className="flex flex-col md:flex-row md:items-end justify-between mb-16 gap-6">
-          <div className="max-w-2xl">
-            <h2 className="font-display text-3xl md:text-5xl font-bold text-slate-900 mb-4 tracking-tight">
-              Selected work
-            </h2>
-            <p className="text-slate-600 text-lg">
-              Production platforms across LMS, inventory SaaS, civic prep,
-              mobility, and retail — case studies, not galleries.
-            </p>
-          </div>
-          <Link
-            href="/portfolio"
-            className="inline-flex items-center gap-2 text-emerald-600 font-semibold hover:text-emerald-700 transition-colors"
-          >
-            View all projects <ArrowRight className="w-5 h-5" />
-          </Link>
-        </div>
+    <section id="portfolio" className="section-pad border-y border-line bg-white">
+      <div className="shell">
+        <SectionHead first="Platforms live" second="and in daily use.">
+          Production platforms across LMS, inventory SaaS, civic prep, retail and restaurant
+          operations. Case studies, not galleries.
+        </SectionHead>
+      </div>
 
-        <div className="grid lg:grid-cols-3 gap-6">
-          <motion.div
-            initial={reduceMotion ? false : { opacity: 0, y: 24 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, margin: "-50px" }}
-            transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-            className="group relative bg-white/90 rounded-[1.75rem] p-6 border border-slate-200/80 shadow-[0_22px_50px_-28px_rgba(15,23,42,0.4)] hover:shadow-[0_30px_60px_-24px_rgba(15,23,42,0.45)] transition-all lg:col-span-3 flex flex-col md:flex-row gap-8 items-center"
-          >
-            <div className="relative overflow-hidden rounded-2xl bg-slate-100 flex-shrink-0 w-full md:w-1/2 aspect-[16/10]">
-              <Image
-                src={featured.images[0]}
-                alt={featured.title}
-                fill
-                className="object-cover transition-transform duration-700 group-hover:scale-105"
-                sizes="(min-width: 768px) 50vw, 100vw"
-              />
-            </div>
-            <div className="flex-col flex-grow">
-              <span className="text-sm font-bold text-emerald-600 uppercase tracking-wider mb-3 block">
-                {featured.category}
-              </span>
-              <h3 className="font-display text-3xl font-bold text-slate-900 mb-4 group-hover:text-emerald-600 transition-colors">
-                {featured.title}
-              </h3>
-              <p className="text-slate-600 mb-6 leading-relaxed">{featured.summary}</p>
-              <div className="flex flex-wrap gap-2 mb-8">
-                {featured.tech.slice(0, 4).map((tech) => (
-                  <span
-                    key={tech}
-                    className="px-3 py-1 bg-slate-100 text-slate-600 text-xs font-bold rounded-md"
-                  >
-                    {tech}
-                  </span>
-                ))}
-              </div>
-              <TrackLink
-                href={`/portfolio/${featured.slug}`}
-                event="case_study_open"
-                eventData={{ project: featured.slug, placement: "featured" }}
-                className="inline-flex items-center gap-2 text-sm font-bold text-slate-900 group-hover:text-emerald-600 transition-colors"
-              >
-                Read the case study <ExternalLink className="w-4 h-4" />
-              </TrackLink>
-            </div>
-          </motion.div>
-
-          {rest.map((project, index) => (
-            <motion.div
-              key={project.slug}
-              initial={reduceMotion ? false : { opacity: 0, y: 24 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: "-50px" }}
-              transition={{ duration: 0.5, delay: index * 0.07, ease: [0.22, 1, 0.36, 1] }}
-              className="group relative bg-white/90 rounded-[1.75rem] p-5 border border-slate-200/80 shadow-[0_18px_40px_-28px_rgba(15,23,42,0.4)] hover:-translate-y-1 hover:shadow-[0_28px_50px_-24px_rgba(15,23,42,0.45)] transition-all"
+      <ul
+        ref={scroller}
+        onScroll={measure}
+        onPointerDown={(event) => {
+          if (event.pointerType !== "mouse" || !scroller.current) return;
+          drag.current = {
+            active: true,
+            moved: false,
+            startX: event.clientX,
+            startLeft: scroller.current.scrollLeft,
+          };
+        }}
+        onPointerMove={(event) => {
+          const state = drag.current;
+          if (!state.active || !scroller.current) return;
+          const delta = event.clientX - state.startX;
+          if (Math.abs(delta) > 6 && !state.moved) {
+            state.moved = true;
+            setDragging(true);
+          }
+          if (state.moved) scroller.current.scrollLeft = state.startLeft - delta;
+        }}
+        onPointerUp={() => {
+          drag.current.active = false;
+          setDragging(false);
+        }}
+        onPointerLeave={() => {
+          drag.current.active = false;
+          setDragging(false);
+        }}
+        onClickCapture={(event) => {
+          // A drag must not open the case study under the pointer.
+          if (drag.current.moved) {
+            event.preventDefault();
+            event.stopPropagation();
+            drag.current.moved = false;
+          }
+        }}
+        className={`bleed-x no-scrollbar mt-12 flex gap-6 overflow-x-auto pb-2 lg:mt-16 ${dragging ? "cursor-grabbing select-none" : "cursor-grab snap-x snap-mandatory"}`}
+      >
+        {projects.map((project, index) => (
+          <li key={project.slug} className="w-[min(84vw,32.5rem)] shrink-0 snap-start">
+            <Link
+              href={`/portfolio/${project.slug}`}
+              draggable={false}
+              onClick={() => track("portfolio_case_study", { slug: project.slug })}
+              className={`group flex h-full flex-col gap-6 rounded-[2rem] border border-line p-6 transition-colors hover:border-accent-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand lg:p-8 ${tints[index % tints.length]}`}
             >
-              <div className="relative overflow-hidden rounded-2xl bg-slate-100 aspect-video mb-5">
-                <Image
-                  src={project.images[0]}
-                  alt={project.title}
-                  fill
-                  className="object-cover transition-transform duration-700 group-hover:scale-105"
-                  sizes="(min-width: 1024px) 33vw, 100vw"
-                />
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex flex-col gap-2">
+                  <h3 className="title-card text-ink">{project.title}</h3>
+                  <p className="line-clamp-2 text-lg leading-7 text-body">{project.summary}</p>
+                </div>
+                <ArrowBadge />
               </div>
-              <span className="text-xs font-bold text-emerald-600 uppercase tracking-wider mb-2 block">
-                {project.category}
-              </span>
-              <h3 className="font-display text-xl font-bold text-slate-900 mb-3 group-hover:text-emerald-600 transition-colors">
-                {project.title}
-              </h3>
-              <p className="text-slate-600 mb-5 leading-relaxed text-sm">{project.summary}</p>
-              <div className="flex flex-wrap gap-2 mb-5">
-                {project.tech.slice(0, 3).map((tech) => (
-                  <span
-                    key={tech}
-                    className="px-2.5 py-1 bg-slate-100 text-slate-600 text-[11px] font-bold rounded-md"
-                  >
-                    {tech}
-                  </span>
-                ))}
+              <div className="relative aspect-[4/3.3] overflow-hidden rounded-[1.25rem] border border-line bg-white">
+                {project.images[0] ? (
+                  <Image
+                    src={project.images[0]}
+                    alt={`${project.title} screen`}
+                    fill
+                    draggable={false}
+                    className="object-cover object-top transition-transform duration-700 group-hover:scale-[1.04]"
+                    sizes="(min-width: 1024px) 30rem, 84vw"
+                  />
+                ) : null}
               </div>
-              <TrackLink
-                href={`/portfolio/${project.slug}`}
-                event="case_study_open"
-                eventData={{ project: project.slug, placement: "grid" }}
-                className="inline-flex items-center gap-2 text-sm font-bold text-slate-900 group-hover:text-emerald-600 transition-colors"
-              >
-                Read the case study <ExternalLink className="w-4 h-4" />
-              </TrackLink>
-            </motion.div>
-          ))}
+              <div className="mt-auto">
+                <Chip>{project.category}</Chip>
+              </div>
+            </Link>
+          </li>
+        ))}
+      </ul>
+
+      <div className="shell mt-10 flex flex-wrap items-center justify-between gap-6">
+        <div aria-hidden="true" className="relative h-1 w-full max-w-[38rem] flex-1 rounded-full bg-line">
+          <span
+            className="absolute inset-y-0 rounded-full bg-ink"
+            style={{ left: `${progress.start * 100}%`, width: `${progress.size * 100}%` }}
+          />
+        </div>
+        <div className="flex items-center gap-3">
+          <PillLink href="/portfolio" variant="secondary">
+            View all projects
+          </PillLink>
+          <button
+            type="button"
+            aria-label="Previous project"
+            onClick={() => step(-1)}
+            className="inline-flex h-14 w-14 items-center justify-center rounded-full border border-line bg-white text-ink hover:border-ink"
+          >
+            <ArrowLeft className="h-5 w-5" />
+          </button>
+          <button
+            type="button"
+            aria-label="Next project"
+            onClick={() => step(1)}
+            className="inline-flex h-14 w-14 items-center justify-center rounded-full border border-line bg-white text-ink hover:border-ink"
+          >
+            <ArrowRight className="h-5 w-5" />
+          </button>
         </div>
       </div>
     </section>

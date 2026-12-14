@@ -1,18 +1,18 @@
 import type { Metadata } from "next";
-import { Manrope, Outfit } from "next/font/google";
+import { Bricolage_Grotesque, Geist } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 import AppShell from "@/components/AppShell";
 import JsonLd from "@/components/JsonLd";
 import { site } from "@/data/site";
 
-const sans = Manrope({
+const sans = Geist({
   subsets: ["latin"],
   variable: "--font-sans",
   display: "swap",
 });
 
-const display = Outfit({
+const display = Bricolage_Grotesque({
   subsets: ["latin"],
   variable: "--font-display",
   display: "swap",
@@ -56,7 +56,7 @@ export default function RootLayout({
   return (
     <html lang="en" className="scroll-smooth">
       <body
-        className={`${sans.variable} ${display.variable} ${sans.className} bg-slate-50 text-slate-900 antialiased selection:bg-emerald-100 selection:text-emerald-900`}
+        className={`${sans.variable} ${display.variable} ${sans.className} text-slate-900 antialiased selection:bg-emerald-100 selection:text-emerald-900`}
       >
         <a
           href="#main"

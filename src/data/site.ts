@@ -8,6 +8,8 @@ export const site = {
   calendly: process.env.NEXT_PUBLIC_CALENDLY_URL ?? "",
   whatsapp: process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? "8801355412144",
   linkedin: process.env.NEXT_PUBLIC_LINKEDIN_URL ?? "",
+  facebook: process.env.NEXT_PUBLIC_FACEBOOK_URL ?? "",
+  instagram: process.env.NEXT_PUBLIC_INSTAGRAM_URL ?? "",
   fiverr: process.env.NEXT_PUBLIC_FIVERR_URL ?? "",
   upwork: process.env.NEXT_PUBLIC_UPWORK_URL ?? "",
   title: "Liminova Labs | Digital Transformation Partner in Dhaka",
@@ -45,4 +47,17 @@ export function getMarketplaceLinks() {
     site.fiverr ? { label: "Fiverr", href: site.fiverr } : null,
     site.upwork ? { label: "Upwork", href: site.upwork } : null,
   ].filter((link): link is { label: string; href: string } => link !== null);
+}
+
+/** Footer icon buttons. Only links that are configured are shown. */
+export function getSocialLinks() {
+  const whatsapp = getWhatsAppHref();
+  return [
+    site.linkedin ? { label: "LinkedIn", short: "in", href: site.linkedin } : null,
+    site.facebook ? { label: "Facebook", short: "f", href: site.facebook } : null,
+    site.instagram ? { label: "Instagram", short: "ig", href: site.instagram } : null,
+    whatsapp ? { label: "WhatsApp", short: "wa", href: whatsapp } : null,
+    site.fiverr ? { label: "Fiverr", short: "fi", href: site.fiverr } : null,
+    site.upwork ? { label: "Upwork", short: "up", href: site.upwork } : null,
+  ].filter((link): link is { label: string; short: string; href: string } => link !== null);
 }

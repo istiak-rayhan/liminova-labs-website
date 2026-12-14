@@ -1,26 +1,38 @@
 @import "tailwindcss";
 
 @theme inline {
-  --color-background: #f3f6f4;
+  --color-background: #f5faf7;
   --color-foreground: #0b1220;
   --color-ink: #0b1220;
+  --color-body: #334155;
+  --color-muted: #5b6472;
   --color-mist: #e8efeb;
   --color-panel: #ffffff;
+  --color-page: #f5faf7;
+  --color-mint: #e6f7ee;
+  --color-ice: #e3f7fa;
+  --color-lime: #eff9df;
+  --color-sand: #fcf4df;
+  --color-deep: #053b2e;
+  --color-line: #d5e4dc;
   --color-accent: #10b981;
   --color-accent-deep: #059669;
+  --color-brand: #047857;
+  --color-brand-cyan: #0891b2;
   --font-sans: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-display), var(--font-sans), ui-sans-serif, system-ui, sans-serif;
 }
 
+:root {
+  /* Side gap of the page: small on phones, about 6% on wide screens. */
+  --gutter: max(1.25rem, calc((100vw - min(100vw - clamp(2.5rem, 12.5vw, 15rem), 105rem)) / 2));
+}
+
 body {
-  background:
-    radial-gradient(1200px 600px at 10% -10%, rgba(16, 185, 129, 0.1), transparent 55%),
-    radial-gradient(900px 500px at 90% 0%, rgba(14, 165, 233, 0.07), transparent 50%),
-    var(--color-background);
+  background: var(--color-page);
   color: var(--color-foreground);
   font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
-  letter-spacing: 0.01em;
-  line-height: 1.65;
+  line-height: 1.6;
 }
 
 .font-display {
@@ -29,6 +41,163 @@ body {
   line-height: 1.2;
 }
 
+/* ---------- layout ---------- */
+.shell {
+  width: min(100% - clamp(2.5rem, 12.5vw, 15rem), 105rem);
+  margin-inline: auto;
+}
+
+/* Anchored sections stop below the fixed header. */
+section[id] {
+  scroll-margin-top: 5.5rem;
+}
+
+.section-pad {
+  padding-block: clamp(4rem, 6.25vw, 7.5rem);
+}
+
+.bleed-x {
+  padding-inline: var(--gutter);
+  scroll-padding-inline: var(--gutter);
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* ---------- type scale (grows with the screen) ---------- */
+.display-hero,
+.display-section,
+.display-stat,
+.display-giant,
+.title-card,
+.title-item {
+  font-family: var(--font-display), var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  font-weight: 600;
+  text-wrap: balance;
+}
+
+.display-hero {
+  font-size: clamp(2.75rem, 6vw, 7.5rem);
+  line-height: 0.94;
+  letter-spacing: -0.03em;
+  text-wrap: normal;
+}
+
+.display-section {
+  font-size: clamp(2.25rem, 5.2vw, 6.25rem);
+  line-height: 0.98;
+  letter-spacing: -0.025em;
+}
+
+.display-stat {
+  font-size: clamp(4.5rem, 8.75vw, 10.5rem);
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+}
+
+.display-giant {
+  /* Sized so "Let's build." spans the page container at every width. */
+  font-size: calc(min(100vw - clamp(2.5rem, 12.5vw, 15rem), 105rem) / 4.62);
+  line-height: 0.9;
+  letter-spacing: -0.04em;
+  white-space: nowrap;
+}
+
+.title-card {
+  font-size: clamp(1.625rem, 2.4vw, 2.875rem);
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+}
+
+.title-item {
+  font-size: clamp(1.25rem, 1.56vw, 1.875rem);
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.body-lg {
+  font-size: clamp(1.0625rem, 1.25vw, 1.5rem);
+  line-height: 1.5;
+}
+
+.text-grad,
+.text-grad-bright {
+  display: inline-block;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  padding-bottom: 0.14em;
+  margin-bottom: -0.14em;
+}
+.text-grad {
+  background-image: linear-gradient(90deg, #059669, #0891b2);
+}
+.text-grad-bright {
+  background-image: linear-gradient(90deg, #34d399, #22d3ee);
+}
+
+/* ---------- motion ---------- */
+@keyframes marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+.marquee-track {
+  display: flex;
+  width: max-content;
+  animation: marquee var(--marquee-speed, 48s) linear infinite;
+}
+.marquee-track.reverse {
+  animation-direction: reverse;
+}
+.marquee:hover .marquee-track {
+  animation-play-state: paused;
+}
+
+@keyframes floaty {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -12px, 0);
+  }
+}
+.floaty {
+  animation: floaty var(--float-speed, 7s) ease-in-out infinite;
+  animation-delay: var(--float-delay, 0s);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .marquee-track,
+  .floaty {
+    animation: none;
+  }
+  .marquee-track {
+    flex-wrap: wrap;
+    width: auto;
+    justify-content: center;
+  }
+  .marquee-track > [aria-hidden="true"] {
+    display: none;
+  }
+}
+
+/* Touch screens have no hover: keep card art readable by default. */
+@media (hover: none) {
+  .card-art {
+    opacity: 0.4;
+  }
+}
+
+/* ---------- older helpers still used by inner pages ---------- */
 .card-sheen {
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(255, 255, 255, 0.88)),
@@ -37,12 +206,6 @@ body {
 
 .card-roomy {
   min-height: 17rem;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
 }
 
 .sr-only {

@@ -1,11 +1,12 @@
 "use client";
 
-import { motion, useReducedMotion } from "framer-motion";
-import { Mail, Send, CheckCircle2, AlertCircle } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
+import { AlertCircle, CheckCircle2, Paperclip, X } from "lucide-react";
+import { PillDot, pillClass } from "@/components/ui";
 import { site } from "@/data/site";
 import { track } from "@/lib/track";
+import { ATTACHMENT_ACCEPT, ATTACHMENT_HINT, checkAttachment } from "@/lib/attachment";
 import {
   budgetBands,
   projectTypes,
@@ -25,290 +26,335 @@ const emptyForm: ContactPayload & { website: string } = {
   website: "",
 };
 
+const label = "text-[1.0625rem] font-medium text-ink";
+const field =
+  "w-full rounded-2xl border-[1.5px] border-line bg-white px-5 text-[1.0625rem] text-ink placeholder:text-muted outline-none transition-colors focus:border-brand focus:ring-4 focus:ring-emerald-100";
+
 export default function Contact() {
   const [formData, setFormData] = useState(emptyForm);
-  const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">(
-    "idle",
-  );
+  const [file, setFile] = useState<File | null>(null);
+  const [fileError, setFileError] = useState("");
+  const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
   const [errorMessage, setErrorMessage] = useState("");
-  const reduceMotion = useReducedMotion();
+  const fileInput = useRef<HTMLInputElement>(null);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const set = <K extends keyof typeof emptyForm>(key: K, value: (typeof emptyForm)[K]) =>
+    setFormData((current) => ({ ...current, [key]: value }));
+
+  const pickFile = (picked: File | null) => {
+    setFileError("");
+    if (!picked) {
+      setFile(null);
+      return;
+    }
+    const problem = checkAttachment(picked);
+    if (problem) {
+      setFile(null);
+      setFileError(problem);
+      if (fileInput.current) fileInput.current.value = "";
+      return;
+    }
+    setFile(picked);
+  };
+
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
     setStatus("loading");
     setErrorMessage("");
 
+    const body = new FormData();
+    for (const [key, value] of Object.entries(formData)) body.append(key, String(value));
+    if (file) body.append("attachment", file);
+
     try {
-      const res = await fetch("/api/contact", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData),
-      });
+      const res = await fetch("/api/contact", { method: "POST", body });
       const payload = await res.json().catch(() => ({}));
 
       if (res.ok) {
         setStatus("success");
-        setFormData(emptyForm);
         track("contact_submit", {
           projectType: formData.projectType,
           budget: formData.budget,
           timeline: formData.timeline,
+          attachment: Boolean(file),
         });
-        setTimeout(() => setStatus("idle"), 5000);
+        setFormData(emptyForm);
+        setFile(null);
+        if (fileInput.current) fileInput.current.value = "";
       } else {
         setStatus("error");
         setErrorMessage(payload.error ?? "Failed to send. Try again.");
-        setTimeout(() => setStatus("idle"), 5000);
       }
     } catch {
       setStatus("error");
       setErrorMessage("Network error. Try again.");
-      setTimeout(() => setStatus("idle"), 5000);
     }
   };
 
-  const field =
-    "w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none transition-all bg-white text-slate-900";
-
   return (
-    <section id="contact" className="relative bg-white pt-24 pb-24 border-t border-slate-100">
-      <div className="max-w-7xl mx-auto px-6">
-        <div className="grid lg:grid-cols-2 gap-16 items-start">
-          <div>
-            <motion.h2
-              initial={reduceMotion ? false : { opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              className="text-3xl md:text-5xl font-bold text-slate-900 mb-6 tracking-tight"
-            >
-              Send a one-screen{" "}
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-500 to-teal-400">
-                project brief.
-              </span>
-            </motion.h2>
-            <p className="text-slate-600 text-lg mb-8 max-w-md leading-relaxed">
-              Budget, timeline, and what should exist in 90 days. {site.responseSla}{" "}
-              Prefer a calendar slot?{" "}
-              <Link href="/book" className="text-emerald-600 font-semibold">
-                Book a consultation
-              </Link>
-              .
-            </p>
+    <section id="contact" className="section-pad border-t border-line bg-white">
+      <div className="shell grid items-start gap-12 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:gap-20">
+        <div className="flex flex-col gap-8">
+          <h2 className="display-section text-ink">
+            Tell us what
+            <br />
+            <span className="text-grad">you are building.</span>
+          </h2>
+          <p className="body-lg max-w-[40rem] text-body">
+            {site.responseSla} We talk the project through on a short call, then send a clear
+            scope and quote. Prefer a calendar slot?{" "}
+            <Link href="/book" className="font-medium text-brand underline underline-offset-4">
+              Book a consultation
+            </Link>
+            .
+          </p>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/art/08-contact.svg"
+            alt=""
+            loading="lazy"
+            className="floaty hidden w-full max-w-[33rem] lg:block"
+            style={{ "--float-speed": "8s" } as React.CSSProperties}
+          />
+        </div>
 
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 bg-emerald-50 rounded-full flex items-center justify-center text-emerald-600 shrink-0">
-                <Mail className="w-5 h-5" />
-              </div>
-              <div>
-                <p className="text-sm font-medium text-slate-500 mb-1">Email</p>
-                <a
-                  href={`mailto:${site.email}`}
-                  className="text-lg font-semibold text-slate-900 hover:text-emerald-600 transition-colors"
-                >
-                  {site.email}
-                </a>
-              </div>
+        <form
+          onSubmit={handleSubmit}
+          className="flex flex-col gap-6 rounded-[2rem] border-[1.5px] border-line bg-page p-6 sm:p-8 lg:p-10"
+        >
+          <div className="hidden" aria-hidden="true">
+            <label htmlFor="website">Website</label>
+            <input
+              id="website"
+              name="website"
+              tabIndex={-1}
+              autoComplete="off"
+              value={formData.website}
+              onChange={(event) => set("website", event.target.value)}
+            />
+          </div>
+
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div className="flex flex-col gap-2.5">
+              <label htmlFor="name" className={label}>
+                Hello, my name is
+              </label>
+              <input
+                id="name"
+                name="name"
+                required
+                autoComplete="name"
+                placeholder="Full name"
+                value={formData.name}
+                onChange={(event) => set("name", event.target.value)}
+                className={`${field} h-16`}
+              />
+            </div>
+            <div className="flex flex-col gap-2.5">
+              <label htmlFor="email" className={label}>
+                Here is my email
+              </label>
+              <input
+                id="email"
+                name="email"
+                type="email"
+                required
+                autoComplete="email"
+                placeholder="Work email"
+                value={formData.email}
+                onChange={(event) => set("email", event.target.value)}
+                className={`${field} h-16`}
+              />
             </div>
           </div>
 
-          <motion.div
-            initial={reduceMotion ? false : { opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            className="bg-slate-50 p-8 rounded-3xl border border-slate-100 shadow-sm"
-          >
-            <form onSubmit={handleSubmit} className="space-y-5" noValidate>
-              <div className="hidden" aria-hidden="true">
-                <label htmlFor="website">Website</label>
-                <input
-                  id="website"
-                  name="website"
-                  tabIndex={-1}
-                  autoComplete="off"
-                  value={formData.website}
-                  onChange={(e) =>
-                    setFormData({ ...formData, website: e.target.value })
-                  }
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-5">
-                <div className="col-span-2 sm:col-span-1">
-                  <label htmlFor="name" className="block text-sm font-medium text-slate-700 mb-2">
-                    Your name
-                  </label>
-                  <input
-                    type="text"
-                    id="name"
-                    required
-                    value={formData.name}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    className={field}
-                    placeholder="Alex Rivera"
-                  />
-                </div>
-                <div className="col-span-2 sm:col-span-1">
-                  <label htmlFor="email" className="block text-sm font-medium text-slate-700 mb-2">
-                    Work email
-                  </label>
-                  <input
-                    type="email"
-                    id="email"
-                    required
-                    value={formData.email}
-                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    className={field}
-                    placeholder="alex@company.com"
-                  />
-                </div>
-                <div className="col-span-2">
-                  <label htmlFor="company" className="block text-sm font-medium text-slate-700 mb-2">
-                    Company
-                  </label>
-                  <input
-                    type="text"
-                    id="company"
-                    required
-                    value={formData.company}
-                    onChange={(e) => setFormData({ ...formData, company: e.target.value })}
-                    className={field}
-                    placeholder="Northline"
-                  />
-                </div>
-                <div className="col-span-2 sm:col-span-1">
-                  <label htmlFor="projectType" className="block text-sm font-medium text-slate-700 mb-2">
-                    Project type
-                  </label>
-                  <select
-                    id="projectType"
-                    value={formData.projectType}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        projectType: e.target.value as (typeof projectTypes)[number],
-                      })
-                    }
-                    className={field}
-                  >
-                    {projectTypes.map((option) => (
-                      <option key={option}>{option}</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="col-span-2 sm:col-span-1">
-                  <label htmlFor="budget" className="block text-sm font-medium text-slate-700 mb-2">
-                    Budget band
-                  </label>
-                  <select
-                    id="budget"
-                    value={formData.budget}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        budget: e.target.value as (typeof budgetBands)[number],
-                      })
-                    }
-                    className={field}
-                  >
-                    {budgetBands.map((option) => (
-                      <option key={option}>{option}</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="col-span-2">
-                  <label htmlFor="timeline" className="block text-sm font-medium text-slate-700 mb-2">
-                    Timeline
-                  </label>
-                  <select
-                    id="timeline"
-                    value={formData.timeline}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        timeline: e.target.value as (typeof timelines)[number],
-                      })
-                    }
-                    className={field}
-                  >
-                    {timelines.map((option) => (
-                      <option key={option}>{option}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label htmlFor="message" className="block text-sm font-medium text-slate-700 mb-2">
-                  Project details
-                </label>
-                <textarea
-                  id="message"
-                  rows={4}
-                  required
-                  value={formData.message}
-                  onChange={(e) => setFormData({ ...formData, message: e.target.value })}
-                  className={`${field} resize-none`}
-                  placeholder="What should exist in 90 days that does not exist today?"
-                />
-              </div>
-
-              <label className="flex items-start gap-3 text-sm text-slate-600">
-                <input
-                  type="checkbox"
-                  checked={formData.consent}
-                  onChange={(e) =>
-                    setFormData({ ...formData, consent: e.target.checked })
-                  }
-                  className="mt-1 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
-                  required
-                />
-                <span>
-                  I agree that Liminova Labs may use these details to reply about
-                  this inquiry. See the{" "}
-                  <Link href="/privacy" className="text-emerald-600 font-medium">
-                    privacy policy
-                  </Link>
-                  .
-                </span>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div className="flex flex-col gap-2.5">
+              <label htmlFor="company" className={label}>
+                Company
               </label>
-
-              <p className="sr-only" role="status" aria-live="polite">
-                {status === "success"
-                  ? "Message sent"
-                  : status === "error"
-                    ? errorMessage
-                    : ""}
-              </p>
-
-              {status === "error" && errorMessage ? (
-                <p className="text-sm text-rose-600">{errorMessage}</p>
-              ) : null}
-
-              <button
-                type="submit"
-                disabled={status === "loading" || status === "success"}
-                className="w-full py-4 bg-emerald-500 hover:bg-emerald-600 disabled:bg-emerald-400 text-white rounded-xl font-semibold flex items-center justify-center gap-2 transition-all shadow-md shadow-emerald-200"
+              <input
+                id="company"
+                name="company"
+                required
+                autoComplete="organization"
+                placeholder="Company or project name"
+                value={formData.company}
+                onChange={(event) => set("company", event.target.value)}
+                className={`${field} h-16`}
+              />
+            </div>
+            <div className="flex flex-col gap-2.5">
+              <label htmlFor="projectType" className={label}>
+                What do you need?
+              </label>
+              <select
+                id="projectType"
+                name="projectType"
+                value={formData.projectType}
+                onChange={(event) =>
+                  set("projectType", event.target.value as ContactPayload["projectType"])
+                }
+                className={`${field} h-16`}
               >
-                {status === "idle" && (
-                  <>
-                    <Send className="w-4 h-4" /> Send brief
-                  </>
-                )}
-                {status === "loading" && "Sending..."}
-                {status === "success" && (
-                  <>
-                    <CheckCircle2 className="w-5 h-5" /> Message sent
-                  </>
-                )}
-                {status === "error" && (
-                  <>
-                    <AlertCircle className="w-5 h-5" /> Failed. Try again.
-                  </>
-                )}
-              </button>
-            </form>
-          </motion.div>
-        </div>
+                {projectTypes.map((option) => (
+                  <option key={option}>{option}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div className="flex flex-col gap-2.5">
+              <label htmlFor="budget" className={label}>
+                Budget
+              </label>
+              <select
+                id="budget"
+                name="budget"
+                value={formData.budget}
+                onChange={(event) => set("budget", event.target.value as ContactPayload["budget"])}
+                className={`${field} h-16`}
+              >
+                {budgetBands.map((option) => (
+                  <option key={option}>{option}</option>
+                ))}
+              </select>
+            </div>
+            <div className="flex flex-col gap-2.5">
+              <label htmlFor="timeline" className={label}>
+                Timeline
+              </label>
+              <select
+                id="timeline"
+                name="timeline"
+                value={formData.timeline}
+                onChange={(event) =>
+                  set("timeline", event.target.value as ContactPayload["timeline"])
+                }
+                className={`${field} h-16`}
+              >
+                {timelines.map((option) => (
+                  <option key={option}>{option}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-2.5">
+            <label htmlFor="message" className={label}>
+              About the project
+            </label>
+            <textarea
+              id="message"
+              name="message"
+              required
+              minLength={20}
+              rows={5}
+              placeholder="What are you building, and what should exist in 90 days?"
+              value={formData.message}
+              onChange={(event) => set("message", event.target.value)}
+              className={`${field} resize-y py-4`}
+            />
+          </div>
+
+          <div className="flex flex-col gap-2.5">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+              <input
+                ref={fileInput}
+                id="attachment"
+                name="attachment"
+                type="file"
+                accept={ATTACHMENT_ACCEPT}
+                className="sr-only"
+                aria-describedby="attachment-hint"
+                onChange={(event) => pickFile(event.target.files?.[0] ?? null)}
+              />
+              <label
+                htmlFor="attachment"
+                className="inline-flex h-13 cursor-pointer items-center gap-2.5 rounded-full border-[1.5px] border-ink bg-white px-5 py-3 text-[1.0625rem] font-medium text-ink hover:bg-mint has-[:focus-visible]:outline-2"
+              >
+                <Paperclip aria-hidden="true" className="h-5 w-5" />
+                {file ? "Change file" : "Attach a file"}
+              </label>
+              {file ? (
+                <span className="inline-flex max-w-full items-center gap-2 rounded-full bg-mint py-1.5 pl-4 pr-1.5 text-[0.95rem] text-ink">
+                  <span className="truncate">{file.name}</span>
+                  <button
+                    type="button"
+                    aria-label={`Remove ${file.name}`}
+                    onClick={() => {
+                      pickFile(null);
+                      if (fileInput.current) fileInput.current.value = "";
+                    }}
+                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </span>
+              ) : null}
+              <p id="attachment-hint" className="text-[0.95rem] text-muted">
+                {ATTACHMENT_HINT} A Google Docs link in the message works too.
+              </p>
+            </div>
+            {fileError ? (
+              <p role="alert" className="flex items-center gap-2 text-[0.95rem] text-red-700">
+                <AlertCircle aria-hidden="true" className="h-4 w-4" />
+                {fileError}
+              </p>
+            ) : null}
+          </div>
+
+          <label className="flex items-start gap-3 text-[0.95rem] leading-6 text-body">
+            <input
+              type="checkbox"
+              name="consent"
+              required
+              checked={formData.consent}
+              onChange={(event) => set("consent", event.target.checked)}
+              className="mt-1 h-5 w-5 shrink-0 accent-emerald-700"
+            />
+            <span>
+              I agree that {site.name} may use these details to reply to my inquiry, as described
+              in the{" "}
+              <Link href="/privacy" className="font-medium text-brand underline underline-offset-4">
+                privacy policy
+              </Link>
+              .
+            </span>
+          </label>
+
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+            <button
+              type="submit"
+              disabled={status === "loading"}
+              className={`${pillClass("primary")} disabled:opacity-70`}
+            >
+              {status === "loading" ? "Sending…" : "Send brief"}
+              <PillDot />
+            </button>
+            <div aria-live="polite" className="text-[0.95rem]">
+              {status === "success" ? (
+                <p className="flex items-center gap-2 font-medium text-brand">
+                  <CheckCircle2 aria-hidden="true" className="h-5 w-5" />
+                  Brief sent. We will reply within one business day.
+                </p>
+              ) : status === "error" ? (
+                <p className="flex items-center gap-2 font-medium text-red-700">
+                  <AlertCircle aria-hidden="true" className="h-5 w-5" />
+                  {errorMessage}
+                </p>
+              ) : (
+                <p className="text-muted">
+                  Or write to{" "}
+                  <a href={`mailto:${site.email}`} className="font-medium text-ink">
+                    {site.email}
+                  </a>
+                </p>
+              )}
+            </div>
+          </div>
+        </form>
       </div>
     </section>
   );

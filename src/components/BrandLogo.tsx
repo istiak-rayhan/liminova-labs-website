@@ -11,12 +11,13 @@ export default function BrandLogo({
 }) {
   return (
     <Image
-      src="/brand/liminova-mark.jpg"
+      src="/brand/liminova-mark.svg"
       alt="Liminova Labs"
       width={size}
       height={size}
-      className={`rounded-lg ${className}`.trim()}
+      className={className}
       priority={priority}
+      unoptimized
     />
   );
 }

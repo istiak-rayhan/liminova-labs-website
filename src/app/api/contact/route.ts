@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { contactSchema } from "@/lib/contact-schema";
 import { checkAttachment, safeAttachmentName } from "@/lib/attachment";
 import { createLead } from "@/lib/cms";
-import { fromAddress, getTransport, mailConfigured } from "@/lib/mail";
+import { teamInbox, trySend } from "@/lib/mail";
 import { rateLimit } from "@/lib/rate-limit";
 import { site } from "@/data/site";
 
@@ -59,49 +59,22 @@ export async function POST(request: Request) {
     const data = parsed.data;
     const attachmentName = file ? safeAttachmentName(file.name) : "";
 
-    await createLead({
-      name: data.name,
-      email: data.email,
-      company: data.company,
-      projectType: data.projectType,
-      budget: data.budget,
-      timeline: data.timeline,
-      message: attachmentName
-        ? `${data.message}\n\nAttachment: ${attachmentName} (sent to the team inbox)`
-        : data.message,
-    });
-
-    if (!mailConfigured()) {
-      console.error("Contact form missing EMAIL_USER or EMAIL_PASS");
-      return NextResponse.json(
-        { success: false, error: "Mail is not configured on this environment." },
-        { status: 500 },
-      );
-    }
-
-    const inbox = process.env.EMAIL_TO || site.email;
-
-    const transporter = getTransport();
-
-    const text = [
-      `Name: ${data.name}`,
-      `Email: ${data.email}`,
-      `Company: ${data.company}`,
-      `Project type: ${data.projectType}`,
-      `Budget: ${data.budget}`,
-      `Timeline: ${data.timeline}`,
-      attachmentName ? `Attachment: ${attachmentName}` : "Attachment: none",
-      "",
-      "Project details:",
-      data.message,
-    ].join("\n");
-
-    await transporter.sendMail({
-      from: fromAddress(),
-      to: inbox,
+    const teamMail = await trySend({
+      to: teamInbox(),
       replyTo: data.email,
       subject: `New Liminova Labs inquiry from ${data.name} (${data.company})`,
-      text,
+      text: [
+        `Name: ${data.name}`,
+        `Email: ${data.email}`,
+        `Company: ${data.company}`,
+        `Project type: ${data.projectType}`,
+        `Budget: ${data.budget}`,
+        `Timeline: ${data.timeline}`,
+        attachmentName ? `Attachment: ${attachmentName}` : "Attachment: none",
+        "",
+        "Project details:",
+        data.message,
+      ].join("\n"),
       attachments: file
         ? [
             {
@@ -113,17 +86,44 @@ export async function POST(request: Request) {
         : undefined,
     });
 
-    await transporter.sendMail({
-      from: fromAddress(),
-      to: data.email,
-      replyTo: site.email,
-      subject: `We received your brief — ${site.name}`,
-      text: `Hi ${data.name},\n\nThanks for writing to ${site.name}. ${site.responseSla}\n\nIf you would rather pick a time, use ${site.url}/book.\n\n— ${site.name}`,
+    // The dashboard is the record of truth, so the lead says what really
+    // happened to the file and whether the team was emailed.
+    const notes = [
+      attachmentName
+        ? teamMail
+          ? `Attachment: ${attachmentName} (sent to the team inbox)`
+          : `Attachment: ${attachmentName} (NOT delivered, ask for it again)`
+        : "",
+      teamMail ? "" : "The notification email could not be sent for this brief.",
+    ].filter(Boolean);
+
+    await createLead({
+      name: data.name,
+      email: data.email,
+      company: data.company,
+      projectType: data.projectType,
+      budget: data.budget,
+      timeline: data.timeline,
+      message: notes.length ? `${data.message}\n\n${notes.join("\n")}` : data.message,
     });
 
-    return NextResponse.json({ success: true, message: "Email sent successfully!" }, { status: 200 });
+    if (teamMail) {
+      await trySend({
+        to: data.email,
+        replyTo: site.email,
+        subject: `We received your brief — ${site.name}`,
+        text: `Hi ${data.name},\n\nThanks for writing to ${site.name}. ${site.responseSla}\n\nIf you would rather pick a time, use ${site.url}/book.\n\n— ${site.name}`,
+      });
+    }
+
+    // The brief is saved, so the visitor is told it arrived even when the
+    // notification failed. Only a lost attachment needs something from them.
+    return NextResponse.json({
+      success: true,
+      attachmentLost: Boolean(attachmentName) && !teamMail,
+    });
   } catch (error) {
     console.error(error);
-    return NextResponse.json({ success: false, error: "Failed to send email." }, { status: 500 });
+    return NextResponse.json({ success: false, error: `Your brief was not saved. Please write to ${site.email}.` }, { status: 500 });
   }
 }

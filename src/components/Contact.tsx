@@ -36,6 +36,7 @@ export default function Contact() {
   const [fileError, setFileError] = useState("");
   const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
   const [errorMessage, setErrorMessage] = useState("");
+  const [attachmentLost, setAttachmentLost] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
 
   const set = <K extends keyof typeof emptyForm>(key: K, value: (typeof emptyForm)[K]) =>
@@ -72,6 +73,7 @@ export default function Contact() {
 
       if (res.ok) {
         setStatus("success");
+        setAttachmentLost(Boolean(payload.attachmentLost));
         track("contact_submit", {
           projectType: formData.projectType,
           budget: formData.budget,
@@ -337,7 +339,9 @@ export default function Contact() {
               {status === "success" ? (
                 <p className="flex items-center gap-2 font-medium text-brand">
                   <CheckCircle2 aria-hidden="true" className="h-5 w-5" />
-                  Brief sent. We will reply within one business day.
+                  {attachmentLost
+                    ? `Brief received, but your file did not come through. Please email it to ${site.email}.`
+                    : "Brief sent. We will reply within one business day."}
                 </p>
               ) : status === "error" ? (
                 <p className="flex items-center gap-2 font-medium text-red-700">

@@ -2,8 +2,17 @@ import { NextResponse } from "next/server";
 import { canEditLeads } from "@/lib/access";
 import { getAdminSession } from "@/lib/auth";
 import { addLeadEmail, getCmsStore } from "@/lib/cms";
-import { fromAddress, getTransport, mailConfigured } from "@/lib/mail";
+import { checkMailLogin, fromAddress, getTransport, mailConfigured } from "@/lib/mail";
 import { site } from "@/data/site";
+
+/** Checks that the mailbox login works. Sends nothing. */
+export async function GET() {
+  const session = await getAdminSession();
+  if (!session || !canEditLeads(session.role)) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  return NextResponse.json(await checkMailLogin());
+}
 
 /** Sends an email to a lead from the studio mailbox and records it on the lead. */
 export async function POST(request: Request) {

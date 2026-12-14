@@ -28,6 +28,8 @@ export default function MailTemplates({
   const [draft, setDraft] = useState<Draft>(initialTemplates[0] ?? { name: "", subject: "", body: "" });
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [check, setCheck] = useState<{ ok: boolean; message: string } | null>(null);
   const [toast, setToast] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
 
   useEffect(() => {
@@ -43,6 +45,19 @@ export default function MailTemplates({
   function pick(next: Draft) {
     setDraft(next);
     setConfirmDelete(false);
+  }
+
+  async function checkMail() {
+    setChecking(true);
+    setCheck(null);
+    const response = await fetch("/api/cms/mail").catch(() => null);
+    const payload = await response?.json().catch(() => null);
+    setChecking(false);
+    setCheck(
+      response?.ok && payload
+        ? payload
+        : { ok: false, message: "Could not run the check. Reload the page and try again." },
+    );
   }
 
   async function save() {
@@ -102,6 +117,23 @@ export default function MailTemplates({
           </strong>
         )}
       </p>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          disabled={checking}
+          onClick={() => void checkMail()}
+          className="inline-flex h-11 items-center rounded-full border border-slate-300 bg-white px-5 text-[0.95rem] font-medium text-ink hover:bg-slate-50 disabled:opacity-60"
+        >
+          {checking ? "Checking…" : "Check mail connection"}
+        </button>
+        <p
+          aria-live="polite"
+          className={`text-[0.95rem] font-medium ${check?.ok ? "text-brand" : "text-red-700"}`}
+        >
+          {check?.message}
+        </p>
+      </div>
 
       <div className="grid items-start gap-5 xl:grid-cols-[18rem_minmax(0,1fr)_minmax(0,0.9fr)]">
         <nav aria-label="Templates" className="flex flex-col gap-1.5 rounded-3xl border border-slate-200 bg-white p-2.5">

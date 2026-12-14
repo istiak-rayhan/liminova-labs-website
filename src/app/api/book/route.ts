@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import nodemailer from "nodemailer";
 import { z } from "zod";
 import { createLead, getCmsStore } from "@/lib/cms";
+import { teamInbox, trySend } from "@/lib/mail";
 import { rateLimit } from "@/lib/rate-limit";
 import { findSlot } from "@/lib/slots";
 import { site } from "@/data/site";
@@ -71,27 +71,20 @@ export async function POST(request: Request) {
     stage: "call",
   });
 
-  if (process.env.EMAIL_USER && process.env.EMAIL_PASS) {
-    const inbox = process.env.EMAIL_TO || site.email;
-    const transporter = nodemailer.createTransport({
-      service: "gmail",
-      auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_PASS },
-    });
-    await transporter.sendMail({
-      from: process.env.EMAIL_USER,
-      to: inbox,
-      replyTo: data.email,
-      subject: `Call booked: ${data.name} — ${slot.label}`,
-      text: `Name: ${data.name}\nEmail: ${data.email}\nCompany: ${data.company}\n${message}`,
-    });
-    await transporter.sendMail({
-      from: process.env.EMAIL_USER,
-      to: data.email,
-      replyTo: site.email,
-      subject: `Your Liminova Labs call — ${slot.label}`,
-      text: `Hi ${data.name},\n\nYour 30-minute consultation is held for ${slot.label}.\nWe will confirm from ${site.email}.\n\n— ${site.name}`,
-    });
-  }
+  // The slot is held at this point. A mail failure is logged, not shown:
+  // an error here would make the visitor retry a time that is already theirs.
+  await trySend({
+    to: teamInbox(),
+    replyTo: data.email,
+    subject: `Call booked: ${data.name} — ${slot.label}`,
+    text: `Name: ${data.name}\nEmail: ${data.email}\nCompany: ${data.company}\n${message}`,
+  });
+  await trySend({
+    to: data.email,
+    replyTo: site.email,
+    subject: `Your Liminova Labs call — ${slot.label}`,
+    text: `Hi ${data.name},\n\nYour 30-minute consultation is held for ${slot.label}.\nWe will confirm from ${site.email}.\n\n— ${site.name}`,
+  });
 
   return NextResponse.json({ ok: true, label: slot.label });
 }

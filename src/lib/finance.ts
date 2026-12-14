@@ -51,10 +51,8 @@ export function toUsd(amount: number, currency: MoneyCurrency | undefined, rates
 }
 
 export function taka(value: number) {
-  const formatted = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(
-    Number.isFinite(value) ? value : 0,
-  );
-  return `৳${formatted}`;
+  const rounded = Math.round(Number.isFinite(value) ? value : 0);
+  return `${rounded < 0 ? "-" : ""}৳${Math.abs(rounded).toLocaleString("en-US")}`;
 }
 
 export function money(value: number) {
@@ -197,6 +195,46 @@ export function totalsByMonth(rows: { date: string; value: number }[]) {
     .map(([month, value]) => ({ month, label: monthLabel(month), value }));
 }
 
+/** Every month from the first to the last, both included, oldest first. */
+export function monthsBetween(first: string, last: string) {
+  const months: string[] = [];
+  let [year, month] = first.split("-").map(Number);
+  while (months.length < 600) {
+    const key = `${year}-${String(month).padStart(2, "0")}`;
+    if (key > last) break;
+    months.push(key);
+    month += 1;
+    if (month > 12) {
+      month = 1;
+      year += 1;
+    }
+  }
+  return months;
+}
+
+/** The month that many months earlier, as YYYY-MM. */
+export function monthsBack(month: string, count: number) {
+  const [year, mon] = month.split("-").map(Number);
+  return new Date(Date.UTC(year, mon - 1 - count, 1)).toISOString().slice(0, 7);
+}
+
+/** Chart points by month with the empty months filled in, at least `atLeast` long. */
+export function monthSeries(
+  rows: { date: string; value: number }[],
+  last: string,
+  atLeast = 6,
+  atMost = 12,
+) {
+  const totals = new Map(totalsByMonth(rows).map((row) => [row.month, row.value]));
+  const known = [...totals.keys()].sort();
+  const end = known.length && known[known.length - 1] > last ? known[known.length - 1] : last;
+  const fewest = monthsBack(end, atLeast - 1);
+  const start = known.length && known[0] < fewest ? known[0] : fewest;
+  return monthsBetween(start, end)
+    .slice(-atMost)
+    .map((month) => ({ key: month, label: monthLabel(month), value: totals.get(month) ?? 0 }));
+}
+
 export function monthLabel(month: string) {
   const [year, mon] = month.split("-").map(Number);
   if (!year || !mon) return month;
@@ -205,22 +243,6 @@ export function monthLabel(month: string) {
     year: "numeric",
     timeZone: "UTC",
   }).format(new Date(Date.UTC(year, mon - 1, 1)));
-}
-
-export function incomeByMonth(projects: CmsProject[], rates: TreasurySettings, company = "") {
-  const wanted = cleanCompany(company).toLowerCase();
-  const buckets = new Map<string, number>();
-  for (const project of projects) {
-    if (wanted && cleanCompany(project.company).toLowerCase() !== wanted) continue;
-    for (const receipt of project.receipts ?? []) {
-      const month = receipt.date.slice(0, 7);
-      if (!/^\d{4}-\d{2}$/.test(month)) continue;
-      buckets.set(month, (buckets.get(month) ?? 0) + toBdt(receipt.amount, receipt.currency, rates));
-    }
-  }
-  return [...buckets.entries()]
-    .sort((a, b) => b[0].localeCompare(a[0]))
-    .map(([month, value]) => ({ month, label: monthLabel(month), value }));
 }
 
 export function memberDue(project: CmsProject, memberId: string, payouts: CmsPayout[]) {
@@ -303,12 +325,10 @@ export type TreasuryPicture = {
 
 export function treasuryPicture(
   store: Pick<CmsStore, "projects" | "payouts" | "investments" | "overhead" | "treasury">,
-  now = new Date(),
+  month = todayInDhaka().slice(0, 7),
 ): TreasuryPicture {
   const rates = treasuryOf(store);
-  const today = todayInDhaka(now);
-  const start = monthStart(today);
-  const inMonth = (date: string) => date >= start && date <= today;
+  const inMonth = (date: string) => date.startsWith(month);
 
   let gross = 0;
   let mrr = 0;
@@ -327,7 +347,7 @@ export function treasuryPicture(
   let direct = 0;
   for (const item of store.overhead ?? []) {
     const value = toBdt(item.amount, item.currency, rates);
-    if (item.cycle === "monthly" && item.active) overhead += value;
+    if (item.cycle === "monthly" && item.active && item.date.slice(0, 7) <= month) overhead += value;
     if (item.cycle === "once" && inMonth(item.date)) direct += value;
   }
   for (const item of store.investments ?? []) {

@@ -8,7 +8,8 @@ export type DashboardArea =
   | "business"
   | "reports"
   | "team"
-  | "search";
+  | "search"
+  | "trash";
 
 export const roleOrder: TeamRole[] = ["leadership", "operations", "partner", "developer"];
 
@@ -27,7 +28,7 @@ export const roleAccess: Record<TeamRole, string> = {
 };
 
 const visible: Record<TeamRole, DashboardArea[]> = {
-  leadership: ["overview", "leads", "outreach", "projects", "business", "reports", "team", "search"],
+  leadership: ["overview", "leads", "outreach", "projects", "business", "reports", "team", "search", "trash"],
   operations: ["overview", "leads", "outreach", "projects"],
   partner: ["overview", "projects"],
   developer: ["overview", "projects"],
@@ -73,6 +74,11 @@ export function canManageTeam(role: TeamRole) {
 
 export function canManageOutreach(role: TeamRole) {
   return role === "leadership" || role === "operations";
+}
+
+/** Access notes on cold leads are private to leadership. */
+export function canSeeOutreachAccess(role: TeamRole) {
+  return role === "leadership";
 }
 
 export function canDeleteOutreach(role: TeamRole) {

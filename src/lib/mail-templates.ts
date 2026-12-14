@@ -83,6 +83,40 @@ export function defaultMailTemplates(): MailTemplate[] {
       ].join("\n"),
       updatedAt: stamp,
     },
+    {
+      id: "tpl_cold_first",
+      name: "Cold outreach: first mail",
+      subject: "A question about {{company}}",
+      body: [
+        "Hi {{firstName}},",
+        "",
+        "I run a small software studio, Liminova Labs. I looked at {{company}} and had one idea I would like to share: [write the specific idea here].",
+        "",
+        "If that is useful, I can send a one-page outline. If not, tell me and I will not write again.",
+        "",
+        "Best regards,",
+        "{{senderName}}",
+        "Liminova Labs",
+      ].join("\n"),
+      updatedAt: stamp,
+    },
+    {
+      id: "tpl_cold_second",
+      name: "Cold outreach: second mail",
+      subject: "Following up on {{company}}",
+      body: [
+        "Hi {{firstName}},",
+        "",
+        "I wrote last week about {{company}} and wanted to check once more. If now is not the right time, no reply is needed and I will leave it there.",
+        "",
+        "If you would like to talk it through, you can pick a time here: {{bookingUrl}}",
+        "",
+        "Best regards,",
+        "{{senderName}}",
+        "Liminova Labs",
+      ].join("\n"),
+      updatedAt: stamp,
+    },
   ];
 }
 

@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { createLead, getCmsStore } from "@/lib/cms";
+import { createBooking } from "@/lib/cms";
 import { teamInbox, trySend } from "@/lib/mail";
-import { rateLimit } from "@/lib/rate-limit";
+import { clientKey, rateLimit } from "@/lib/rate-limit";
 import { findSlot } from "@/lib/slots";
 import { site } from "@/data/site";
 
@@ -14,11 +14,6 @@ const bookSchema = z.object({
   slotId: z.string().min(8).max(40),
   website: z.string().max(0).optional(),
 });
-
-function clientKey(request: Request) {
-  const forwarded = request.headers.get("x-forwarded-for");
-  return forwarded?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "unknown";
-}
 
 export async function POST(request: Request) {
   const limited = rateLimit(`book:${clientKey(request)}`);
@@ -44,14 +39,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "That time is no longer open. Pick another." }, { status: 409 });
   }
 
-  const store = await getCmsStore();
-  const taken = (store.leads ?? []).some(
-    (lead) => lead.message.includes(`Slot-Id: ${slot.id}`) && lead.stage !== "lost",
-  );
-  if (taken) {
-    return NextResponse.json({ error: "That time was just taken. Pick another." }, { status: 409 });
-  }
-
   const data = parsed.data;
   const message = [
     `Slot: ${slot.label}`,
@@ -60,16 +47,27 @@ export async function POST(request: Request) {
     data.note || "No extra note.",
   ].join("\n");
 
-  await createLead({
-    name: data.name,
-    email: data.email,
-    company: data.company,
-    projectType: "Not sure yet",
-    budget: "Exploring",
-    timeline: "ASAP",
-    message,
-    stage: "call",
-  });
+  let booked;
+  try {
+    booked = await createBooking(slot.id, {
+      name: data.name,
+      email: data.email,
+      company: data.company,
+      projectType: "Not sure yet",
+      budget: "Exploring",
+      timeline: "ASAP",
+      message,
+    });
+  } catch (error) {
+    console.error("Booking not saved", error);
+    return NextResponse.json(
+      { error: `We could not save that. Please write to ${site.email}.` },
+      { status: 500 },
+    );
+  }
+  if (!booked) {
+    return NextResponse.json({ error: "That time was just taken. Pick another." }, { status: 409 });
+  }
 
   // The slot is held at this point. A mail failure is logged, not shown:
   // an error here would make the visitor retry a time that is already theirs.

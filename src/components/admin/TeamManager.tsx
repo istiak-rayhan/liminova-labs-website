@@ -1,259 +1,407 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { roleAccess, roleLabels, roleOrder } from "@/lib/access";
+import { Copy, Plus } from "lucide-react";
+import {
+  callApi,
+  DeleteButton,
+  Dialog,
+  Drawer,
+  Field,
+  ui,
+  useToast,
+} from "@/components/admin/kit";
+import { canView, roleAccess, roleLabels, roleOrder, type DashboardArea } from "@/lib/access";
 import type { PublicTeamMember, TeamRole } from "@/lib/cms-types";
+
+type Draft = {
+  id?: string;
+  name: string;
+  title: string;
+  role: TeamRole;
+  email: string;
+  focus: string;
+  active: boolean;
+};
+
+const blank: Draft = { name: "", title: "", role: "developer", email: "", focus: "", active: true };
+
+const areas: { id: DashboardArea; label: string }[] = [
+  { id: "overview", label: "Today" },
+  { id: "leads", label: "Leads and mail" },
+  { id: "outreach", label: "Cold outreach" },
+  { id: "projects", label: "Projects" },
+  { id: "business", label: "Treasury" },
+  { id: "reports", label: "Reports" },
+  { id: "team", label: "People" },
+];
+
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join("");
+
+function status(member: PublicTeamMember) {
+  if (!member.active) return { label: "Off", tone: "bg-slate-200 text-slate-700" };
+  if (member.hasLogin) return { label: "Can sign in", tone: "bg-emerald-100 text-emerald-900" };
+  if (member.invited) return { label: "Invited", tone: "bg-amber-100 text-amber-900" };
+  return { label: "No login", tone: "bg-slate-200 text-slate-700" };
+}
 
 export default function TeamManager({
   initialTeam,
+  ownId,
+  projectCounts,
 }: {
   initialTeam: PublicTeamMember[];
+  ownId?: string;
+  projectCounts: Record<string, number>;
 }) {
   const router = useRouter();
+  const toast = useToast();
   const [team, setTeam] = useState(initialTeam);
-  const [editing, setEditing] = useState<PublicTeamMember | null>(null);
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
-  const [saving, setSaving] = useState(false);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [link, setLink] = useState<{ name: string; email: string; url: string; emailed: boolean } | null>(
+    null,
+  );
 
-  function startCreate() {
-    setPassword("");
-    setEditing({
-      id: `team_${Date.now().toString(36)}`,
-      name: "",
-      role: "developer",
-      title: "",
-      focus: "",
-      active: true,
-      email: "",
-      hasLogin: false,
-      updatedAt: new Date().toISOString(),
+  const open = draft?.id ? team.find((member) => member.id === draft.id) : undefined;
+  const keep = (saved: PublicTeamMember) =>
+    setTeam((current) =>
+      current.some((member) => member.id === saved.id)
+        ? current.map((member) => (member.id === saved.id ? saved : member))
+        : [...current, saved],
+    );
+
+  const edit = (member: PublicTeamMember) =>
+    setDraft({
+      id: member.id,
+      name: member.name,
+      title: member.title,
+      role: member.role,
+      email: member.email ?? "",
+      focus: member.focus,
+      active: member.active,
     });
-  }
 
-  function startEdit(member: PublicTeamMember) {
-    setPassword("");
-    setEditing(member);
-  }
-
-  async function save(event: FormEvent) {
-    event.preventDefault();
-    if (!editing) return;
-    setSaving(true);
-    setError("");
-    try {
-      const response = await fetch("/api/cms/team", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...editing, password: password.trim() || undefined }),
-      });
-      if (!response.ok) {
-        const data = (await response.json()) as { error?: string };
-        setError(data.error ?? "Save failed.");
-        return;
-      }
-      const saved = (await response.json()) as PublicTeamMember;
-      setTeam((current) => {
-        const index = current.findIndex((member) => member.id === saved.id);
-        if (index >= 0) {
-          const next = [...current];
-          next[index] = saved;
-          return next;
-        }
-        return [saved, ...current];
-      });
-      setEditing(null);
-      setPassword("");
-      router.refresh();
-    } catch {
-      setError("Could not save teammate.");
-    } finally {
-      setSaving(false);
+  async function invite(member: PublicTeamMember) {
+    const result = await callApi<{ member: PublicTeamMember; link: string; emailed: boolean }>(
+      "/api/cms/team",
+      "POST",
+      { action: "invite", id: member.id },
+    );
+    if (result.error !== null) {
+      toast.fail(result.error);
+      return;
     }
+    keep(result.data.member);
+    setDraft(null);
+    setLink({
+      name: member.name,
+      email: member.email ?? "",
+      url: result.data.link,
+      emailed: result.data.emailed,
+    });
+    router.refresh();
   }
 
-  async function remove(id: string) {
-    if (!confirm("Remove this teammate?")) return;
-    const response = await fetch(`/api/cms/team?id=${encodeURIComponent(id)}`, {
-      method: "DELETE",
-    });
-    if (!response.ok) return;
-    setTeam((current) => current.filter((member) => member.id !== id));
+  async function save(thenInvite: boolean) {
+    if (!draft) return;
+    setBusy(true);
+    const result = await callApi<{ member: PublicTeamMember }>("/api/cms/team", "POST", draft);
+    if (result.error !== null) {
+      setBusy(false);
+      toast.fail(result.error);
+      return;
+    }
+    keep(result.data.member);
+    if (thenInvite) await invite(result.data.member);
+    else {
+      setDraft(null);
+      toast.ok(`${result.data.member.name} saved.`);
+    }
+    setBusy(false);
     router.refresh();
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="font-display text-3xl font-bold text-slate-900">People</h1>
-          <p className="text-slate-500 mt-1">
-            Leadership sets each person’s role, email, and password. Leadership is above operations, then partner, then developer.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={startCreate}
-          className="rounded-full bg-emerald-500 text-white px-4 py-2 text-sm font-semibold"
-        >
-          Add member
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-center gap-3">
+        <p className="mr-auto max-w-2xl text-[0.95rem] text-slate-600">
+          Invite people by email and they choose their own password. Turning someone off signs them
+          out within seconds.
+        </p>
+        <button type="button" onClick={() => setDraft(blank)} className={ui.dark}>
+          <Plus aria-hidden="true" className="h-4 w-4" />
+          Add person
         </button>
       </div>
 
-      {editing ? (
-        <form
-          onSubmit={save}
-          className="rounded-2xl bg-white border border-slate-200 p-6 grid md:grid-cols-2 gap-4"
-        >
-          <label className="block text-sm">
-            <span className="font-medium text-slate-700">Name</span>
-            <input
-              required
-              value={editing.name}
-              onChange={(event) =>
-                setEditing({ ...editing, name: event.target.value })
-              }
-              className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2"
-            />
-          </label>
-          <label className="block text-sm">
-            <span className="font-medium text-slate-700">Title</span>
-            <input
-              required
-              value={editing.title}
-              onChange={(event) =>
-                setEditing({ ...editing, title: event.target.value })
-              }
-              className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2"
-            />
-          </label>
-          <label className="block text-sm">
-            <span className="font-medium text-slate-700">Role</span>
-            <select
-              value={editing.role}
-              onChange={(event) =>
-                setEditing({ ...editing, role: event.target.value as TeamRole })
-              }
-              className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2"
-            >
-              {roleOrder.map((role) => (
-                <option key={role} value={role}>
-                  {roleLabels[role]}
-                </option>
+      <div className="relative overflow-x-auto rounded-3xl border border-slate-200 bg-white">
+        <table className="w-full min-w-[46rem] text-[0.95rem]">
+          <thead className="border-b border-slate-200 text-left text-sm text-slate-600">
+            <tr>
+              {["Person", "Role", "Projects", "Login", "Last sign-in"].map((heading) => (
+                <th key={heading} scope="col" className="px-5 py-3.5 font-medium">
+                  {heading}
+                </th>
               ))}
-            </select>
-            <span className="mt-1 block text-xs text-slate-500">{roleAccess[editing.role]}</span>
-          </label>
-          <label className="block text-sm">
-            <span className="font-medium text-slate-700">Login email</span>
-            <input
-              type="email"
-              value={editing.email ?? ""}
-              onChange={(event) => setEditing({ ...editing, email: event.target.value })}
-              className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2"
-              placeholder="name@company.com"
-              autoComplete="off"
-            />
-          </label>
-          <label className="block text-sm">
-            <span className="font-medium text-slate-700">Password</span>
-            <input
-              type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2"
-              placeholder={editing.hasLogin ? "Leave blank to keep the current password" : "At least 8 characters"}
-              autoComplete="new-password"
-            />
-          </label>
-          <label className="inline-flex items-center gap-2 text-sm pt-7">
-            <input
-              type="checkbox"
-              checked={editing.active}
-              onChange={(event) =>
-                setEditing({ ...editing, active: event.target.checked })
-              }
-            />
-            Active
-          </label>
-          <label className="block text-sm md:col-span-2">
-            <span className="font-medium text-slate-700">Focus</span>
-            <textarea
-              value={editing.focus}
-              onChange={(event) =>
-                setEditing({ ...editing, focus: event.target.value })
-              }
-              className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 min-h-20"
-            />
-          </label>
-          {error ? <p className="md:col-span-2 text-sm text-red-600">{error}</p> : null}
-          <div className="md:col-span-2 flex gap-3">
-            <button
-              type="submit"
-              disabled={saving}
-              className="rounded-full bg-emerald-500 text-white px-4 py-2 text-sm font-semibold disabled:opacity-60"
-            >
-              {saving ? "Saving…" : "Save member"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setEditing(null)}
-              className="rounded-full border border-slate-200 px-4 py-2 text-sm font-semibold"
-            >
-              Cancel
-            </button>
-          </div>
-        </form>
+            </tr>
+          </thead>
+          <tbody>
+            {team.map((member) => {
+              const state = status(member);
+              return (
+                <tr
+                  key={member.id}
+                  onClick={() => edit(member)}
+                  className="cursor-pointer border-t border-slate-100 first:border-t-0 hover:bg-slate-50"
+                >
+                  <th scope="row" className="px-5 py-3 text-left font-normal">
+                    <span className="flex items-center gap-3">
+                      <span
+                        aria-hidden="true"
+                        className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-mint text-sm font-semibold text-brand"
+                      >
+                        {initials(member.name)}
+                      </span>
+                      <span className="min-w-0">
+                        <button
+                          type="button"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            edit(member);
+                          }}
+                          className="block text-left font-semibold text-ink hover:underline"
+                        >
+                          {member.name}
+                        </button>
+                        <span className="block text-sm text-slate-600">
+                          {[member.title, member.email].filter(Boolean).join(" · ")}
+                        </span>
+                      </span>
+                    </span>
+                  </th>
+                  <td className="px-5 py-3 text-slate-700">{roleLabels[member.role]}</td>
+                  <td className="px-5 py-3 tabular-nums text-slate-700">
+                    {projectCounts[member.id] ?? 0}
+                  </td>
+                  <td className="px-5 py-3">
+                    <span
+                      className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-[0.8125rem] font-medium ${state.tone}`}
+                    >
+                      {state.label}
+                    </span>
+                  </td>
+                  <td className="px-5 py-3 text-slate-600">
+                    {member.lastLoginAt
+                      ? new Date(member.lastLoginAt).toLocaleDateString("en-GB", {
+                          day: "numeric",
+                          month: "short",
+                          year: "numeric",
+                        })
+                      : "—"}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      <section className={ui.card}>
+        <h2 className={ui.heading}>What each role can open</h2>
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full min-w-[34rem] text-[0.95rem]">
+            <thead className="text-left text-sm text-slate-600">
+              <tr>
+                <th scope="col" className="py-2 pr-4 font-medium">
+                  Screen
+                </th>
+                {roleOrder.map((role) => (
+                  <th key={role} scope="col" className="px-3 py-2 font-medium">
+                    {roleLabels[role]}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {areas.map((area) => (
+                <tr key={area.id} className="border-t border-slate-100">
+                  <th scope="row" className="py-2.5 pr-4 text-left font-medium text-ink">
+                    {area.label}
+                  </th>
+                  {roleOrder.map((role) => (
+                    <td
+                      key={role}
+                      className={`px-3 py-2.5 ${canView(role, area.id) ? "font-medium text-brand" : "text-slate-500"}`}
+                    >
+                      {canView(role, area.id) ? "Yes" : "No"}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-3 text-sm text-slate-600">
+          Partners and developers see only the projects they are named on, without money.
+        </p>
+      </section>
+
+      {draft ? (
+        <Drawer
+          title={open ? open.name : "Add person"}
+          subtitle={open ? status(open).label : undefined}
+          onClose={() => setDraft(null)}
+        >
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              void save(false);
+            }}
+            className="flex flex-col gap-5"
+          >
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Name">
+                <input
+                  required
+                  value={draft.name}
+                  onChange={(event) => setDraft({ ...draft, name: event.target.value })}
+                  className={`${ui.input} h-11`}
+                />
+              </Field>
+              <Field label="Job title">
+                <input
+                  value={draft.title}
+                  onChange={(event) => setDraft({ ...draft, title: event.target.value })}
+                  className={`${ui.input} h-11`}
+                />
+              </Field>
+              <Field label="Login email">
+                <input
+                  type="email"
+                  autoComplete="off"
+                  value={draft.email}
+                  onChange={(event) => setDraft({ ...draft, email: event.target.value })}
+                  className={`${ui.input} h-11`}
+                />
+              </Field>
+              <Field label="Role">
+                <select
+                  value={draft.role}
+                  disabled={Boolean(open) && open?.id === ownId}
+                  onChange={(event) => setDraft({ ...draft, role: event.target.value as TeamRole })}
+                  className={`${ui.input} h-11`}
+                >
+                  {roleOrder.map((role) => (
+                    <option key={role} value={role}>
+                      {roleLabels[role]}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+            <p className="rounded-2xl bg-slate-50 p-4 text-[0.95rem] text-slate-700">
+              {roleAccess[draft.role]}
+            </p>
+            <Field label="What they work on">
+              <textarea
+                rows={3}
+                value={draft.focus}
+                onChange={(event) => setDraft({ ...draft, focus: event.target.value })}
+                className={`${ui.input} py-2.5`}
+              />
+            </Field>
+            {open && open.id !== ownId ? (
+              <label className="flex items-center gap-3 text-[0.95rem] text-ink">
+                <input
+                  type="checkbox"
+                  checked={draft.active}
+                  onChange={(event) => setDraft({ ...draft, active: event.target.checked })}
+                  className="h-5 w-5 accent-emerald-700"
+                />
+                Account is on
+              </label>
+            ) : null}
+            <div className="flex flex-wrap gap-3">
+              <button type="submit" disabled={busy} className={ui.dark}>
+                {busy ? "Saving…" : "Save"}
+              </button>
+              {draft.email.trim() && draft.active ? (
+                <button
+                  type="button"
+                  disabled={busy || !draft.name.trim()}
+                  onClick={() => void save(true)}
+                  className={ui.light}
+                >
+                  {open?.hasLogin ? "Save and send password reset" : "Save and send invite"}
+                </button>
+              ) : null}
+            </div>
+          </form>
+          {open && open.id !== ownId ? (
+            <section className="mt-auto border-t border-slate-200 pt-5">
+              <DeleteButton
+                label="Delete person"
+                question={`Delete ${open.name}? Their past payouts stay on the books.`}
+                onDelete={async () => {
+                  const result = await callApi(
+                    `/api/cms/team?id=${encodeURIComponent(open.id)}`,
+                    "DELETE",
+                  );
+                  if (result.error !== null) {
+                    toast.fail(result.error);
+                    return;
+                  }
+                  setDraft(null);
+                  setTeam((current) => current.filter((member) => member.id !== open.id));
+                  toast.ok(`${open.name} deleted.`);
+                  router.refresh();
+                }}
+              />
+            </section>
+          ) : null}
+        </Drawer>
       ) : null}
 
-      <div className="grid md:grid-cols-2 gap-4">
-        {team.map((member) => (
-          <div
-            key={member.id}
-            className="rounded-2xl bg-white border border-slate-200 p-5"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="font-semibold text-slate-900">{member.name}</p>
-                <p className="text-sm text-slate-500">
-                  {member.title} · {roleLabels[member.role]}
-                </p>
-              </div>
-              <span
-                className={`text-xs font-bold uppercase tracking-wider px-2 py-1 rounded-full ${
-                  member.active
-                    ? "bg-emerald-100 text-emerald-700"
-                    : "bg-slate-100 text-slate-500"
-                }`}
-              >
-                {member.active ? "Active" : "Inactive"}
-              </span>
-            </div>
-            <p className="text-sm text-slate-600 mt-3">{member.focus}</p>
-            <p className="text-sm text-slate-500 mt-2">
-              {member.email ? member.email : "No login email"}
-              {member.hasLogin ? " · password set" : ""}
-            </p>
-            <div className="mt-4 flex gap-3">
-              <button
-                type="button"
-                onClick={() => startEdit(member)}
-                className="text-emerald-700 text-sm font-semibold"
-              >
-                Edit
-              </button>
-              <button
-                type="button"
-                onClick={() => remove(member.id)}
-                className="text-red-600 text-sm font-semibold"
-              >
-                Delete
-              </button>
-            </div>
+      {link ? (
+        <Dialog
+          title={link.emailed ? "Link sent" : "The email did not go out"}
+          onClose={() => setLink(null)}
+        >
+          <p className="text-[0.95rem] text-slate-700">
+            {link.emailed
+              ? `${link.name} will get the link at ${link.email}. You can also pass it on yourself.`
+              : `Send this link to ${link.name} yourself, for example on WhatsApp.`}{" "}
+            It works once, so share it only with them.
+          </p>
+          <p className="break-all rounded-2xl bg-slate-50 p-4 text-sm text-slate-700">{link.url}</p>
+          <div className="flex flex-wrap justify-end gap-3">
+            <button
+              type="button"
+              onClick={() =>
+                navigator.clipboard.writeText(link.url).then(
+                  () => toast.ok("Link copied."),
+                  () => toast.fail("Could not copy. Select the link and copy it by hand."),
+                )
+              }
+              className={ui.light}
+            >
+              <Copy aria-hidden="true" className="h-4 w-4" />
+              Copy link
+            </button>
+            <button type="button" onClick={() => setLink(null)} className={ui.dark}>
+              Done
+            </button>
           </div>
-        ))}
-      </div>
+        </Dialog>
+      ) : null}
+      {toast.view}
     </div>
   );
 }

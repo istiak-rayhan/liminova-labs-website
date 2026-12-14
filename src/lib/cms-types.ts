@@ -135,11 +135,18 @@ export type CmsTeamMember = {
   email?: string;
   /** Scrypt hash. Never send this to the browser. */
   passwordHash?: string;
+  /** Hash of the one-time link for setting a password. Never sent to the browser. */
+  inviteHash?: string;
+  inviteExpiresAt?: string;
+  /** Sign-ins made before this moment no longer count. */
+  sessionsFrom?: string;
+  lastLoginAt?: string;
   updatedAt: string;
 };
 
-export type PublicTeamMember = Omit<CmsTeamMember, "passwordHash"> & {
+export type PublicTeamMember = Omit<CmsTeamMember, "passwordHash" | "inviteHash"> & {
   hasLogin: boolean;
+  invited: boolean;
 };
 
 /** An email written in the dashboard and sent to a lead. */
@@ -200,8 +207,45 @@ export type CmsOutreach = {
   converted: boolean;
   wasted: boolean;
   notes: string;
+  /** Next date to get back to them, YYYY-MM-DD. Empty means the default rule. */
+  followUpDate?: string;
+  /** Emails sent from the dashboard, newest first. */
+  emails?: LeadEmail[];
   createdAt: string;
   updatedAt: string;
+};
+
+export type TrashKind =
+  | "lead"
+  | "outreach"
+  | "project"
+  | "member"
+  | "payout"
+  | "receipt"
+  | "overhead"
+  | "investment";
+
+/** A deleted record, kept for 30 days so it can be put back. */
+export type TrashEntry = {
+  id: string;
+  kind: TrashKind;
+  label: string;
+  deletedAt: string;
+  deletedBy: string;
+  item: unknown;
+  /** Set for receipts. */
+  projectId?: string;
+  /** Payouts removed together with a project. */
+  payouts?: CmsPayout[];
+};
+
+/** One line in a project's history. */
+export type ActivityEntry = {
+  id: string;
+  at: string;
+  by: string;
+  projectId: string;
+  text: string;
 };
 
 export type CmsStore = {
@@ -216,5 +260,7 @@ export type CmsStore = {
   treasury?: TreasurySettings;
   /** Saved reply templates. Empty until someone edits the built-in set. */
   mailTemplates?: MailTemplate[];
+  trash?: TrashEntry[];
+  activity?: ActivityEntry[];
   updatedAt: string;
 };

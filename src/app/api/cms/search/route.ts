@@ -37,7 +37,7 @@ export async function GET(request: Request) {
       .map((row) => ({
         title: row.company || row.contactName,
         detail: [row.contactName, row.email].filter(Boolean).join(" · "),
-        href: "/admin/outreach",
+        href: `/admin/outreach?open=${encodeURIComponent(row.id)}`,
       }));
     if (items.length) groups.push({ label: "Cold outreach", items });
   }
@@ -50,7 +50,7 @@ export async function GET(request: Request) {
       .map((project) => ({
         title: project.title,
         detail: project.category,
-        href: "/admin/projects",
+        href: `/admin/projects/${encodeURIComponent(project.id)}`,
       }));
     if (items.length) groups.push({ label: "Projects", items });
   }

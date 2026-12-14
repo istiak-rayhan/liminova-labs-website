@@ -2,9 +2,10 @@ import { randomBytes, scryptSync, timingSafeEqual } from "crypto";
 import { cookies } from "next/headers";
 import { SignJWT, jwtVerify } from "jose";
 import { normalizeRole } from "@/lib/access";
+import { getCmsStore } from "@/lib/cms-store";
 import type { TeamRole } from "@/lib/cms-types";
+import { ADMIN_COOKIE } from "@/lib/session-cookie";
 
-export const ADMIN_COOKIE = "liminova_admin_session";
 const MAX_AGE = 60 * 60 * 24 * 7; // 7 days
 
 export type DashboardSession = {
@@ -54,19 +55,33 @@ export async function clearAdminSession() {
   jar.delete(ADMIN_COOKIE);
 }
 
+/**
+ * The signed-in person. For team members the saved record decides, not the
+ * cookie: a switched-off account, a changed role or a new password takes
+ * effect within seconds instead of when the cookie expires.
+ */
 export async function getAdminSession(): Promise<DashboardSession | null> {
   const jar = await cookies();
   const token = jar.get(ADMIN_COOKIE)?.value;
   if (!token) return null;
+
+  let payload;
   try {
-    const { payload } = await jwtVerify(token, getSecret());
-    const role = normalizeRole(payload.role);
-    if (!role || typeof payload.email !== "string") return null;
-    const memberId = typeof payload.memberId === "string" ? payload.memberId : undefined;
-    return { email: payload.email, role, memberId };
+    ({ payload } = await jwtVerify(token, getSecret()));
   } catch {
     return null;
   }
+  const role = normalizeRole(payload.role);
+  if (!role || typeof payload.email !== "string") return null;
+  if (typeof payload.memberId !== "string") return { email: payload.email, role };
+
+  const store = await getCmsStore();
+  const member = store.team.find((item) => item.id === payload.memberId);
+  if (!member?.active || !member.email) return null;
+  // Cookie times are whole seconds, so allow one second of rounding.
+  const issuedAt = ((payload.iat ?? 0) + 1) * 1000;
+  if (member.sessionsFrom && issuedAt < Date.parse(member.sessionsFrom)) return null;
+  return { email: member.email, role: member.role, memberId: member.id };
 }
 
 export function hashPassword(password: string) {

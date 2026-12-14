@@ -1,5 +1,5 @@
 import LeadBoard from "@/components/admin/LeadBoard";
-import { canManageTeam } from "@/lib/access";
+import { canManageProjects, canManageTeam } from "@/lib/access";
 import { getCmsStore, getMailTemplates } from "@/lib/cms";
 import { requireArea } from "@/lib/guard";
 import { mailConfigured } from "@/lib/mail";
@@ -22,10 +22,13 @@ export default async function AdminLeadsPage({
     <LeadBoard
       key={`${params.lead ?? ""}-${params.new ?? ""}`}
       initialLeads={leads}
-      templates={await getMailTemplates()}
-      mailReady={mailConfigured()}
-      senderName={member?.name || "The Liminova Labs team"}
-      bookingUrl={`${site.url}/book`}
+      setup={{
+        templates: await getMailTemplates(),
+        mailReady: mailConfigured(),
+        senderName: member?.name || "The Liminova Labs team",
+        bookingUrl: `${site.url}/book`,
+      }}
+      canConvert={canManageProjects(session.role)}
       canDelete={canManageTeam(session.role)}
       openLeadId={params.lead}
       startNew={params.new === "1"}

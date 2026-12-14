@@ -1,6 +1,6 @@
 import TreasuryDesk from "@/components/admin/TreasuryDesk";
 import { getCmsStore, toPublicTeamMember } from "@/lib/cms";
-import { treasuryOf } from "@/lib/finance";
+import { todayInDhaka, treasuryOf } from "@/lib/finance";
 import { requireArea } from "@/lib/guard";
 
 export default async function AdminBusinessPage() {
@@ -8,13 +8,11 @@ export default async function AdminBusinessPage() {
   const store = await getCmsStore();
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
-      <div>
-        <h1 className="font-display text-3xl font-semibold text-slate-900">Treasury</h1>
-        <p className="mt-1 max-w-2xl text-slate-500">
-          The books for Liminova Labs. Contracts, collections, payouts, costs, and the reserves you set aside. Totals are in taka at the rates under Rules. Leadership only.
-        </p>
-      </div>
+    <div className="mx-auto max-w-6xl space-y-5">
+      <p className="max-w-2xl text-[0.95rem] text-slate-600">
+        Contracts, collections, payouts, costs and reserves. Totals are in taka at the rates under
+        Rules. Leadership only.
+      </p>
       <TreasuryDesk
         initialProjects={store.projects}
         initialTeam={store.team.map(toPublicTeamMember)}
@@ -22,6 +20,7 @@ export default async function AdminBusinessPage() {
         initialInvestments={store.investments ?? []}
         initialPayouts={store.payouts ?? []}
         initialSettings={treasuryOf(store)}
+        today={todayInDhaka()}
       />
     </div>
   );

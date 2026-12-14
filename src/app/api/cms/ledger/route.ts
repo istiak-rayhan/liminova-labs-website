@@ -4,20 +4,19 @@ import { getAdminSession } from "@/lib/auth";
 import {
   addInvestment,
   addOverhead,
-  addPayout,
   addProjectReceipt,
   deleteInvestment,
   deleteOverhead,
   deletePayout,
   deleteProjectReceipt,
   getCmsStore,
+  savePayout,
   saveTreasury,
   setMemberDefaultShare,
   setProjectShare,
   toPublicTeamMember,
   updateInvestment,
   updateOverhead,
-  updatePayout,
   updateProjectBooks,
 } from "@/lib/cms";
 import type { CmsStore, MoneyCurrency, OverheadCategory, TreasurySettings } from "@/lib/cms-types";
@@ -90,19 +89,19 @@ export async function POST(request: Request) {
 
   try {
     if (kind === "investment" && action === "delete" && typeof body.id === "string") {
-      await deleteInvestment(body.id);
+      await deleteInvestment(body.id, session.email);
     } else if (kind === "payout" && action === "delete" && typeof body.id === "string") {
-      await deletePayout(body.id);
+      await deletePayout(body.id, session.email);
     } else if (kind === "overhead" && action === "delete" && typeof body.id === "string") {
-      await deleteOverhead(body.id);
+      await deleteOverhead(body.id, session.email);
     } else if (kind === "receipt" && action === "delete" && typeof body.projectId === "string" && typeof body.id === "string") {
-      await deleteProjectReceipt(body.projectId, body.id);
+      await deleteProjectReceipt(body.projectId, body.id, session.email);
     } else if (kind === "share" && action === "set") {
       const percent = typeof body.percent === "number" ? body.percent : Number(body.percent);
       if (typeof body.projectId !== "string" || typeof body.memberId !== "string" || !Number.isFinite(percent) || percent < 0 || percent > 100) {
         return NextResponse.json({ error: "Project, person, and a percent from 0 to 100 are required." }, { status: 400 });
       }
-      const updated = await setProjectShare(body.projectId, body.memberId, Math.round(percent * 100) / 100);
+      const updated = await setProjectShare(body.projectId, body.memberId, Math.round(percent * 100) / 100, session.email);
       if (!updated) return NextResponse.json({ error: "Project not found." }, { status: 404 });
     } else if (kind === "member" && action === "share") {
       const percent = typeof body.percent === "number" ? body.percent : Number(body.percent);
@@ -141,7 +140,7 @@ export async function POST(request: Request) {
         finalizedValue,
         monthlyValue: billing === "retainer" ? monthlyValue : 0,
         completion,
-      });
+      }, session.email);
       if (!updated) return NextResponse.json({ error: "Project not found." }, { status: 404 });
     } else if (kind === "receipt" && action === "add" && typeof body.projectId === "string") {
       const amount = positiveAmount(body.amount);
@@ -155,7 +154,7 @@ export async function POST(request: Request) {
         currency: currencyOf(body.currency),
         method: typeof body.method === "string" ? body.method.trim().slice(0, 40) : "",
         note: typeof body.note === "string" ? body.note.trim().slice(0, 240) : "",
-      });
+      }, session.email);
       if (!saved) return NextResponse.json({ error: "Project not found." }, { status: 404 });
     } else if (kind === "overhead" && action === "add") {
       const name = typeof body.name === "string" ? body.name.trim().slice(0, 120) : "";
@@ -199,10 +198,7 @@ export async function POST(request: Request) {
       if (action === "update" && typeof body.id !== "string") {
         return NextResponse.json({ error: "Missing payout." }, { status: 400 });
       }
-      const store = await getCmsStore();
-      const limit = payoutLimit(store, body.projectId, body.memberId, amount, currencyOf(body.currency), action === "update" ? body.id as string : undefined);
-      if (limit === "Project not found.") return NextResponse.json({ error: limit }, { status: 404 });
-      if (limit) return NextResponse.json({ error: limit }, { status: 400 });
+      const id = action === "update" ? (body.id as string) : undefined;
       const input = {
         projectId: body.projectId,
         memberId: body.memberId,
@@ -212,12 +208,13 @@ export async function POST(request: Request) {
         method: methodOf(body.method),
         note: noteOf(body.note),
       };
-      if (action === "update") {
-        const saved = await updatePayout(body.id as string, input);
-        if (!saved) return NextResponse.json({ error: "Payout not found." }, { status: 404 });
-      } else {
-        await addPayout(input);
-      }
+      const result = await savePayout(
+        input,
+        session.email,
+        (store) => payoutLimit(store, input.projectId, input.memberId, amount, input.currency, id),
+        id,
+      );
+      if ("error" in result) return NextResponse.json(result, { status: 400 });
     } else if (kind === "overhead" && action === "update" && typeof body.id === "string") {
       const name = typeof body.name === "string" ? body.name.trim().slice(0, 120) : "";
       const amount = positiveAmount(body.amount);
@@ -258,7 +255,8 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json(await snapshot());
-  } catch {
+  } catch (error) {
+    console.error("Ledger save failed", error);
     return NextResponse.json({ error: "Could not update the ledger." }, { status: 500 });
   }
 }

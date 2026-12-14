@@ -16,13 +16,13 @@ export default function BarList({
 }) {
   const max = Math.max(1, ...rows.map((row) => row.value));
   return (
-    <section className="rounded-3xl bg-white p-6 ring-1 ring-slate-200/80">
-      <h2 className="font-display text-lg font-semibold text-slate-950">{title}</h2>
-      {hint ? <p className="mt-1 text-sm text-slate-500">{hint}</p> : null}
+    <section className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-6">
+      <h2 className="font-display text-xl font-semibold tracking-tight text-ink">{title}</h2>
+      {hint ? <p className="mt-1 text-[0.95rem] text-slate-600">{hint}</p> : null}
       <ul className="mt-4 space-y-3">
         {rows.map((row) => (
           <li key={row.label}>
-            <div className="flex items-baseline justify-between gap-3 text-sm">
+            <div className="flex items-baseline justify-between gap-3 text-[0.95rem]">
               <span className="text-slate-600">{row.label}</span>
               <span className="font-semibold text-slate-950">{row.display ?? row.value}</span>
             </div>

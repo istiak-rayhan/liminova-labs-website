@@ -1,185 +1,278 @@
 import Link from "next/link";
+import BarList from "@/components/admin/BarList";
+import ColumnChart from "@/components/admin/ColumnChart";
+import ExportCsv from "@/components/admin/ExportCsv";
 import { getCmsStore } from "@/lib/cms";
-import { taka } from "@/lib/finance";
+import { taka, todayInDhaka } from "@/lib/finance";
 import { requireArea } from "@/lib/guard";
 import { buildReport, leadStages, statusLabels } from "@/lib/report";
+import { datedRows, earliestDate, presets, rangeLabel, rangeReport, readRange } from "@/lib/report-range";
 
-export default async function AdminReportsPage() {
+type Props = {
+  searchParams: Promise<{ range?: string; from?: string; to?: string }>;
+};
+
+const card = "rounded-3xl border border-slate-200 bg-white p-5 sm:p-6";
+const heading = "font-display text-xl font-semibold tracking-tight text-ink";
+
+export default async function AdminReportsPage({ searchParams }: Props) {
   await requireArea("reports");
-  const store = await getCmsStore();
+  const [params, store] = await Promise.all([searchParams, getCmsStore()]);
+  const today = todayInDhaka();
+  const rows = datedRows(store);
+  const range = readRange(params, today, earliestDate(rows, today));
+  const period = rangeReport(rows, range);
   const report = buildReport(store);
-  const maxStage = Math.max(1, ...Object.values(report.byStage));
-  const maxType = Math.max(1, ...report.byProjectType.map((row) => row.count), 1);
+  const every = period.weekly ? "week" : "month";
+  const dateInput =
+    "h-11 rounded-xl border border-slate-300 bg-white px-3 text-[0.95rem] text-ink outline-none focus:border-brand focus:ring-4 focus:ring-emerald-100";
+
+  const stats = [
+    {
+      label: "Collected",
+      value: taka(period.collected),
+      hint: period.before ? `${taka(period.before.collected)} in the period before` : "Since the first receipt",
+    },
+    {
+      label: "Paid out and spent",
+      value: taka(period.spent),
+      hint: "Payouts and one-time costs, without monthly overhead",
+    },
+    {
+      label: "New briefs",
+      value: String(period.leads),
+      hint: period.before ? `${period.before.leads} in the period before` : "Since the first brief",
+    },
+    {
+      label: "Win rate",
+      value: period.winRate === null ? "—" : `${Math.round(period.winRate * 100)}%`,
+      hint: period.closed
+        ? `${period.won} won of ${period.closed} closed briefs from this period`
+        : "No brief from this period is won or lost yet",
+    },
+  ];
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="font-display text-3xl font-semibold text-slate-900">Reports</h1>
-        <p className="text-slate-500 mt-1">
-          Counts come from briefs stored in this dashboard and projects you track. Money is in taka at the treasury rates.
-        </p>
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5">
+      <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
+        <nav aria-label="Period" className="flex flex-wrap gap-2">
+          {presets.map((item) => (
+            <Link
+              key={item.id}
+              href={`/admin/reports?range=${item.id}`}
+              aria-current={range.preset === item.id ? "true" : undefined}
+              scroll={false}
+              className={`inline-flex h-9 items-center rounded-full px-3.5 text-sm font-medium ${
+                range.preset === item.id
+                  ? "bg-ink text-white"
+                  : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+              }`}
+            >
+              {item.label}
+            </Link>
+          ))}
+        </nav>
+        <form
+          key={`${range.from}-${range.to}`}
+          method="get"
+          className="flex flex-wrap items-center gap-2 xl:ml-auto"
+        >
+          <input type="hidden" name="range" value="custom" />
+          <input aria-label="From" type="date" name="from" required defaultValue={range.from} className={dateInput} />
+          <span className="text-[0.95rem] text-slate-600">to</span>
+          <input aria-label="To" type="date" name="to" required defaultValue={range.to} className={dateInput} />
+          <button
+            type="submit"
+            className="inline-flex h-11 items-center rounded-full border border-slate-300 bg-white px-5 text-[0.95rem] font-medium text-ink hover:bg-slate-50"
+          >
+            Apply
+          </button>
+        </form>
       </div>
+      <p className="text-[0.95rem] text-slate-600">
+        {rangeLabel(range)}. Money is in taka at the rates set in Treasury.
+      </p>
 
-      <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <Stat label="Earned so far" value={taka(report.earned)} hint="Receipts recorded on projects, in taka" />
-        <Stat label="This month" value={taka(report.monthIncome)} hint="Receipts dated this month, Dhaka time" />
-        <Stat label="Last 7 days" value={taka(report.weekIncome)} hint="Receipts from the last 7 days" />
-        <Stat label="Still in the pipeline" value={taka(report.pipelineRemaining)} hint="Remaining on work that is not completed" />
-        <Stat label="Briefs, last 30 days" value={String(report.last30)} hint={`${report.prev30} in the 30 days before`} />
-        <Stat
-          label="Win rate"
-          value={report.winRate === null ? "—" : `${Math.round(report.winRate * 100)}%`}
-          hint="Won divided by won + lost"
-        />
-        <Stat label="Shown on the website" value={String(report.published)} hint="Projects with showcase turned on" />
-        <Stat label="Still to collect" value={taka(report.toCollect)} hint="Contract value minus receipts, all projects" />
-      </div>
-
-      <section className="rounded-2xl bg-white border border-slate-200 p-6 overflow-x-auto">
-        <h2 className="font-semibold text-slate-900 mb-4">Money by project</h2>
-        <table className="w-full text-sm">
-          <thead className="text-left text-slate-500">
-            <tr>
-              <th className="py-2 pr-3 font-semibold">Project</th>
-              <th className="py-2 pr-3 font-semibold">Company</th>
-              <th className="py-2 pr-3 font-semibold">Status</th>
-              <th className="py-2 pr-3 font-semibold">Finalized</th>
-              <th className="py-2 pr-3 font-semibold">Received</th>
-              <th className="py-2 pr-3 font-semibold">Spent</th>
-              <th className="py-2 font-semibold">Remaining</th>
-            </tr>
-          </thead>
-          <tbody>
-            {report.projectMoney.map((row) => (
-              <tr key={row.id} className="border-t border-slate-100">
-                <td className="py-3 pr-3 font-medium text-slate-900">{row.title}</td>
-                <td className="py-3 pr-3 text-slate-600">{row.company}</td>
-                <td className="py-3 pr-3">{statusLabels[row.status]}</td>
-                <td className="py-3 pr-3">{taka(row.finalized)}</td>
-                <td className="py-3 pr-3">{taka(row.received)}</td>
-                <td className="py-3 pr-3">{taka(row.spent)}</td>
-                <td className="py-3">{taka(row.remaining)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <p className="mt-3 text-xs text-slate-500">Spent is project costs plus payouts.</p>
-      </section>
-
-      <section className="rounded-2xl bg-white border border-slate-200 p-6 overflow-x-auto">
-        <h2 className="font-semibold text-slate-900 mb-1">Income by company</h2>
-        <p className="text-sm text-slate-500 mb-4">Collected money grouped by the company on each project.</p>
-        <table className="w-full text-sm">
-          <thead className="text-left text-slate-500">
-            <tr>
-              <th className="py-2 pr-3 font-semibold">Company</th>
-              <th className="py-2 pr-3 font-semibold">Projects</th>
-              <th className="py-2 pr-3 font-semibold">Collected</th>
-              <th className="py-2 pr-3 font-semibold">Spent</th>
-              <th className="py-2 font-semibold">Still to collect</th>
-            </tr>
-          </thead>
-          <tbody>
-            {report.byCompany.map((row) => (
-              <tr key={row.company} className="border-t border-slate-100">
-                <td className="py-3 pr-3 font-medium text-slate-900">{row.company}</td>
-                <td className="py-3 pr-3">{row.projects}</td>
-                <td className="py-3 pr-3">{taka(row.received)}</td>
-                <td className="py-3 pr-3">{taka(row.spent)}</td>
-                <td className="py-3">{taka(row.remaining)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
-
-      <section className="rounded-2xl bg-white border border-slate-200 p-6">
-        <h2 className="font-semibold text-slate-900 mb-4">Lead pipeline</h2>
-        <div className="space-y-3">
-          {leadStages.map((stage) => {
-            const count = report.byStage[stage.id];
-            return (
-              <div key={stage.id} className="grid grid-cols-[7rem_1fr_2rem] gap-3 items-center text-sm">
-                <span className="text-slate-600">{stage.label}</span>
-                <div className="h-2.5 rounded-full bg-slate-100 overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-emerald-500"
-                    style={{ width: `${(count / maxStage) * 100}%` }}
-                  />
-                </div>
-                <span className="text-right font-semibold text-slate-900">{count}</span>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      <section className="rounded-2xl bg-white border border-slate-200 p-6">
-        <h2 className="font-semibold text-slate-900 mb-4">What people ask for</h2>
-        {report.byProjectType.length === 0 ? (
-          <p className="text-sm text-slate-500">No briefs yet.</p>
-        ) : (
-          <div className="space-y-3">
-            {report.byProjectType.map((row) => (
-              <div key={row.label} className="grid grid-cols-[1fr_8rem_2rem] gap-3 items-center text-sm">
-                <span className="text-slate-700">{row.label}</span>
-                <div className="h-2.5 rounded-full bg-slate-100 overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-teal-500"
-                    style={{ width: `${(row.count / maxType) * 100}%` }}
-                  />
-                </div>
-                <span className="text-right font-semibold">{row.count}</span>
-              </div>
-            ))}
+      <dl className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {stats.map((stat) => (
+          <div key={stat.label} className="rounded-3xl border border-slate-200 bg-white p-5">
+            <dt className="text-sm text-slate-600">{stat.label}</dt>
+            <dd className="mt-1 font-display text-3xl font-semibold tracking-tight text-ink">{stat.value}</dd>
+            <dd className="mt-1 text-sm text-slate-600">{stat.hint}</dd>
           </div>
-        )}
+        ))}
+      </dl>
+
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <ColumnChart title={`Collected by ${every}`} points={period.incomeSeries} unit="taka" />
+        <ColumnChart title={`New briefs by ${every}`} points={period.leadSeries} unit="count" />
+        <BarList
+          title="Where these briefs are now"
+          rows={leadStages.map((stage) => ({
+            label: stage.label,
+            value: period.byStage(stage.id),
+            bar: "bg-brand",
+          }))}
+        />
+        <BarList
+          title="What people ask for"
+          hint={period.byType.length ? undefined : "No briefs in this period."}
+          rows={period.byType.map((row) => ({ ...row, bar: "bg-brand" }))}
+        />
+      </div>
+
+      <section className={card}>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className={heading}>Money by project</h2>
+            <p className="mt-1 text-[0.95rem] text-slate-600">
+              {taka(report.earned)} received in all, {taka(report.toCollect)} still to collect. Spent
+              is project costs plus payouts.
+            </p>
+          </div>
+          <ExportCsv
+            name={`projects-${range.from}-to-${range.to}.csv`}
+            rows={[
+              ["Project", "Company", "Status", "Contract (BDT)", "Received in period (BDT)", "Received in all (BDT)", "Spent (BDT)", "Still to collect (BDT)"],
+              ...report.projectMoney.map((row) => [
+                row.title,
+                row.company,
+                statusLabels[row.status],
+                Math.round(row.finalized),
+                Math.round(period.receivedBy.get(row.id) ?? 0),
+                Math.round(row.received),
+                Math.round(row.spent),
+                Math.round(row.remaining),
+              ]),
+            ]}
+          />
+        </div>
+        <Table
+          headings={["Project", "Status", "Contract", "In this period", "In all", "Spent", "To collect"]}
+          rows={report.projectMoney.map((row) => ({
+            id: row.id,
+            cells: [
+              <Link key="title" href={`/admin/projects/${encodeURIComponent(row.id)}?tab=money`} className="font-medium text-ink hover:underline">
+                {row.title}
+                {row.company !== "—" ? (
+                  <span className="block text-sm font-normal text-slate-600">{row.company}</span>
+                ) : null}
+              </Link>,
+              statusLabels[row.status],
+              taka(row.finalized),
+              taka(period.receivedBy.get(row.id) ?? 0),
+              taka(row.received),
+              taka(row.spent),
+              taka(row.remaining),
+            ],
+          }))}
+          textColumns={2}
+        />
       </section>
 
-      <section className="grid lg:grid-cols-2 gap-4">
-        <div className="rounded-2xl bg-white border border-slate-200 p-6">
-          <h2 className="font-semibold text-slate-900 mb-3">Next actions</h2>
+      <section className={card}>
+        <h2 className={heading}>Money by company</h2>
+        <p className="mt-1 text-[0.95rem] text-slate-600">All time.</p>
+        <Table
+          headings={["Company", "Projects", "Received", "Spent", "To collect"]}
+          rows={report.byCompany.map((row) => ({
+            id: row.company,
+            cells: [
+              <span key="company" className="font-medium text-ink">{row.company}</span>,
+              row.projects,
+              taka(row.received),
+              taka(row.spent),
+              taka(row.remaining),
+            ],
+          }))}
+          textColumns={1}
+        />
+      </section>
+
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
+        <section className={card}>
+          <h2 className={heading}>Next steps</h2>
           {report.nextActions.length === 0 ? (
-            <p className="text-sm text-slate-500">Add a next action on an open project.</p>
+            <p className="mt-3 text-[0.95rem] text-slate-600">No open project has a next step written down.</p>
           ) : (
-            <ul className="space-y-3">
+            <ul className="mt-2">
               {report.nextActions.map((item) => (
-                <li key={item.id}>
-                  <Link href="/admin/projects" className="font-medium text-slate-900 hover:text-emerald-700">
+                <li key={item.id} className="border-t border-slate-100 py-3 first:border-t-0">
+                  <Link href={`/admin/projects/${encodeURIComponent(item.id)}`} className="font-medium text-ink hover:underline">
                     {item.title}
                   </Link>
-                  <p className="text-sm text-slate-500">{item.nextAction}</p>
+                  <p className="text-[0.95rem] text-slate-600">{item.nextAction}</p>
                 </li>
               ))}
             </ul>
           )}
-        </div>
-        <div className="rounded-2xl bg-white border border-slate-200 p-6">
-          <h2 className="font-semibold text-slate-900 mb-3">Open tasks</h2>
+        </section>
+        <section className={card}>
+          <h2 className={heading}>Open tasks</h2>
           {report.openTasks.length === 0 ? (
-            <p className="text-sm text-slate-500">No open tasks on active projects.</p>
+            <p className="mt-3 text-[0.95rem] text-slate-600">No open tasks on active projects.</p>
           ) : (
-            <ul className="space-y-2 text-sm text-slate-700">
+            <ul className="mt-2">
               {report.openTasks.slice(0, 12).map((task) => (
-                <li key={task.taskId}>
-                  <span className="font-medium">{task.title}</span>
-                  <span className="text-slate-400"> · {task.projectTitle}</span>
+                <li key={task.taskId} className="border-t border-slate-100 py-3 text-[0.95rem] first:border-t-0">
+                  <span className="font-medium text-ink">{task.title}</span>
+                  <Link href={`/admin/projects/${encodeURIComponent(task.projectId)}`} className="block text-slate-600 hover:underline">
+                    {task.projectTitle}
+                  </Link>
                 </li>
               ))}
             </ul>
           )}
-        </div>
-      </section>
+          {report.openTasks.length > 12 ? (
+            <p className="mt-2 text-sm text-slate-600">And {report.openTasks.length - 12} more.</p>
+          ) : null}
+        </section>
+      </div>
     </div>
   );
 }
 
-function Stat({ label, value, hint }: { label: string; value: string; hint: string }) {
+function Table({
+  headings,
+  rows,
+  textColumns,
+}: {
+  headings: string[];
+  rows: { id: string; cells: React.ReactNode[] }[];
+  /** How many columns at the start hold text. The rest are numbers. */
+  textColumns: number;
+}) {
   return (
-    <div className="rounded-2xl bg-white border border-slate-200 p-5">
-      <p className="text-xs font-bold uppercase tracking-wider text-slate-400">{label}</p>
-      <p className="text-3xl font-extrabold text-slate-900 mt-2">{value}</p>
-      <p className="text-xs text-slate-500 mt-2">{hint}</p>
+    <div className="mt-4 overflow-x-auto">
+      <table className="w-full min-w-[44rem] text-[0.95rem]">
+        <thead className="text-sm text-slate-600">
+          <tr>
+            {headings.map((label, index) => (
+              <th
+                key={label}
+                scope="col"
+                className={`py-2 pr-4 font-medium last:pr-0 ${index < textColumns ? "text-left" : "text-right"}`}
+              >
+                {label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.id} className="border-t border-slate-100">
+              {row.cells.map((cell, index) => (
+                <td
+                  key={headings[index]}
+                  className={`py-3 pr-4 text-slate-700 last:pr-0 ${index < textColumns ? "" : "text-right tabular-nums"}`}
+                >
+                  {cell}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

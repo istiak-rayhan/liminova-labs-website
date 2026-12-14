@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { canEditLeads, canManageTeam } from "@/lib/access";
+import { canEditLeads, canManageProjects, canManageTeam } from "@/lib/access";
 import { getAdminSession } from "@/lib/auth";
-import { createLead, deleteLead, updateLead } from "@/lib/cms";
+import { convertLeadToProject, createLead, deleteLead, updateLead } from "@/lib/cms";
 import type { LeadStage } from "@/lib/cms-types";
 
 const stages = new Set<LeadStage>(["new", "contacted", "call", "proposal", "won", "lost"]);
@@ -16,9 +16,18 @@ export async function POST(request: Request) {
     id?: string;
     stage?: LeadStage;
     notes?: string;
+    action?: string;
   };
   if (!body.id) {
     return NextResponse.json({ error: "Missing id." }, { status: 400 });
+  }
+  if (body.action === "convert") {
+    if (!canManageProjects(session.role)) {
+      return NextResponse.json({ error: "Only leadership can start a project." }, { status: 401 });
+    }
+    const result = await convertLeadToProject(body.id, session.email);
+    if (!result) return NextResponse.json({ error: "Lead not found." }, { status: 404 });
+    return NextResponse.json({ lead: result.lead, projectId: result.project.id });
   }
   if (body.stage && !stages.has(body.stage)) {
     return NextResponse.json({ error: "Unknown stage." }, { status: 400 });
@@ -76,6 +85,7 @@ export async function DELETE(request: Request) {
   if (!id) {
     return NextResponse.json({ error: "Missing id." }, { status: 400 });
   }
-  await deleteLead(id);
+  const removed = await deleteLead(id, session.email);
+  if (!removed) return NextResponse.json({ error: "Lead not found." }, { status: 404 });
   return NextResponse.json({ ok: true });
 }

@@ -5,7 +5,8 @@ import { canSeeFinance, canSeePipeline, canView } from "@/lib/access";
 import { getCmsStore } from "@/lib/cms";
 import type { CmsProject } from "@/lib/cms-types";
 import { requireArea } from "@/lib/guard";
-import { outcomeOf } from "@/lib/outreach";
+import { todayInDhaka } from "@/lib/finance";
+import { followUpDue, outcomeOf } from "@/lib/outreach";
 import { buildReport, leadStages } from "@/lib/report";
 
 function hourInDhaka(now: Date) {
@@ -162,16 +163,15 @@ export default async function AdminOverviewPage() {
         action: "Open leads",
       });
     }
-    const due = outreach.filter(
-      (row) => row.firstMailSent && !row.secondMailSent && !row.responded && !row.converted && !row.wasted,
-    );
+    const today = todayInDhaka();
+    const due = outreach.filter((row) => followUpDue(row, today));
     if (due.length) {
       attention.push({
         tag: "Follow-up",
         tone: "bg-amber-100 text-amber-900",
         title: `${due.length} cold-outreach follow-up${due.length === 1 ? "" : "s"} due`,
-        detail: "First mail sent, no reply, second mail not sent",
-        href: "/admin/outreach",
+        detail: "Their date has come, or the first mail got no reply",
+        href: "/admin/outreach?show=due",
         action: "Open list",
       });
     }

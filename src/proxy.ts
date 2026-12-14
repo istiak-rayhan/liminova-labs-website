@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { jwtVerify } from "jose";
 import { normalizeRole } from "@/lib/access";
-import { ADMIN_COOKIE } from "@/lib/auth";
+import { ADMIN_COOKIE } from "@/lib/session-cookie";
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;

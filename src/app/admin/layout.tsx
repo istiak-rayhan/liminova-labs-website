@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { canView } from "@/lib/access";
 import { getAdminSession } from "@/lib/auth";
+import { todayInDhaka } from "@/lib/finance";
+import { followUpDue } from "@/lib/outreach";
 import { getCmsStore } from "@/lib/cms";
 import type { CmsStore, TeamRole } from "@/lib/cms-types";
 import AdminShell, { type ShellAlert } from "@/components/admin/AdminShell";
@@ -39,17 +41,13 @@ function shellData(role: TeamRole, store: CmsStore) {
   }
 
   if (canView(role, "outreach")) {
-    // A follow-up is due when the first mail went out, nothing came back,
-    // and the second mail has not been sent.
-    counts.outreach = (store.outreach ?? []).filter(
-      (row) =>
-        row.firstMailSent && !row.secondMailSent && !row.responded && !row.converted && !row.wasted,
-    ).length;
+    const today = todayInDhaka();
+    counts.outreach = store.outreach.filter((row) => followUpDue(row, today)).length;
     if (counts.outreach > 0) {
       alerts.push({
         title: `${counts.outreach} cold-outreach follow-up${counts.outreach === 1 ? "" : "s"} due`,
-        detail: "First mail sent, no reply, second mail not sent",
-        href: "/admin/outreach",
+        detail: "Their date has come, or the first mail got no reply",
+        href: "/admin/outreach?show=due",
       });
     }
   }

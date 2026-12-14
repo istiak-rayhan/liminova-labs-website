@@ -3,13 +3,8 @@ import { contactSchema } from "@/lib/contact-schema";
 import { checkAttachment, safeAttachmentName } from "@/lib/attachment";
 import { createLead } from "@/lib/cms";
 import { teamInbox, trySend } from "@/lib/mail";
-import { rateLimit } from "@/lib/rate-limit";
+import { clientKey, rateLimit } from "@/lib/rate-limit";
 import { site } from "@/data/site";
-
-function clientKey(request: Request) {
-  const forwarded = request.headers.get("x-forwarded-for");
-  return forwarded?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "unknown";
-}
 
 /** The form posts multipart data (so a file can ride along); JSON is still accepted. */
 async function readSubmission(request: Request) {
@@ -97,7 +92,7 @@ export async function POST(request: Request) {
       teamMail ? "" : "The notification email could not be sent for this brief.",
     ].filter(Boolean);
 
-    await createLead({
+    const lead = {
       name: data.name,
       email: data.email,
       company: data.company,
@@ -105,7 +100,14 @@ export async function POST(request: Request) {
       budget: data.budget,
       timeline: data.timeline,
       message: notes.length ? `${data.message}\n\n${notes.join("\n")}` : data.message,
-    });
+    };
+    try {
+      await createLead(lead);
+    } catch (error) {
+      console.error("Brief not saved in the dashboard", error);
+      // The team has it by email, so it did arrive. Otherwise it is lost.
+      if (!teamMail) throw error;
+    }
 
     if (teamMail) {
       await trySend({

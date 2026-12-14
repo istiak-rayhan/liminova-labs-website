@@ -100,17 +100,19 @@ export default async function ProjectDetails({ params }: Props) {
         </div>
       ) : null}
 
-      <div className="shell mt-12 grid sm:grid-cols-3 gap-6">
-        {project.metrics.map((metric) => (
-          <div
-            key={metric.label}
-            className="rounded-2xl bg-white border border-slate-100 p-6"
-          >
-            <p className="text-2xl font-extrabold text-slate-900">{metric.value}</p>
-            <p className="text-sm text-slate-500 mt-1">{metric.label}</p>
-          </div>
-        ))}
-      </div>
+      {project.metrics.length ? (
+        <div className="shell mt-12 grid sm:grid-cols-3 gap-6">
+          {project.metrics.map((metric) => (
+            <div
+              key={metric.label}
+              className="rounded-2xl bg-white border border-slate-100 p-6"
+            >
+              <p className="text-2xl font-extrabold text-slate-900">{metric.value}</p>
+              <p className="text-sm text-slate-500 mt-1">{metric.label}</p>
+            </div>
+          ))}
+        </div>
+      ) : null}
 
       {project.before && project.after ? (
         <div className="shell mt-12">
@@ -132,29 +134,21 @@ export default async function ProjectDetails({ params }: Props) {
       ) : null}
 
       <div className="shell mt-16 grid md:grid-cols-3 gap-10">
-        <section>
-          <h2 className="text-sm font-bold uppercase tracking-wider text-emerald-600 mb-3">
-            Challenge
-          </h2>
-          <p className="text-slate-600 leading-relaxed">{project.challenge}</p>
-        </section>
-        <section>
-          <h2 className="text-sm font-bold uppercase tracking-wider text-emerald-600 mb-3">
-            Approach
-          </h2>
-          <p className="text-slate-600 leading-relaxed">{project.approach}</p>
-        </section>
-        <section>
-          <h2 className="text-sm font-bold uppercase tracking-wider text-emerald-600 mb-3">
-            Outcome
-          </h2>
-          <p className="text-slate-600 leading-relaxed">{project.outcome}</p>
-        </section>
+        {(["challenge", "approach", "outcome"] as const)
+          .filter((part) => project[part].trim())
+          .map((part) => (
+            <section key={part}>
+              <h2 className="mb-3 text-sm font-bold uppercase tracking-wider text-emerald-600">
+                {part}
+              </h2>
+              <p className="text-slate-600 leading-relaxed">{project[part]}</p>
+            </section>
+          ))}
       </div>
 
-      <p className="shell mt-8 text-sm text-slate-500">
-        Role: {project.role}.
-      </p>
+      {project.role ? (
+        <p className="shell mt-8 text-sm text-slate-500">Role: {project.role}.</p>
+      ) : null}
 
       {gallery.length > 0 ? (
         <div className="shell mt-16">

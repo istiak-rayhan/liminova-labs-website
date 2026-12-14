@@ -17,6 +17,7 @@ import {
   Plus,
   Search,
   Send,
+  Trash2,
   Users,
   Wallet,
   X,
@@ -45,13 +46,14 @@ const links: NavLink[] = [
   { href: "/admin/reports", label: "Reports", icon: BarChart3, area: "reports" },
   { href: "/admin/team", label: "People", icon: Users, area: "team" },
   { href: "/admin/search", label: "Search listing", icon: Search, area: "search" },
+  { href: "/admin/trash", label: "Recently deleted", icon: Trash2, area: "trash" },
 ];
 
 const groups: { label: string; hrefs: string[] }[] = [
   { label: "", hrefs: ["/admin"] },
   { label: "Business development", hrefs: ["/admin/leads", "/admin/outreach", "/admin/mail"] },
   { label: "Delivery", hrefs: ["/admin/projects"] },
-  { label: "Company", hrefs: ["/admin/business", "/admin/reports", "/admin/team"] },
+  { label: "Company", hrefs: ["/admin/business", "/admin/reports", "/admin/team", "/admin/trash"] },
   { label: "Website", hrefs: ["/admin/search"] },
 ];
 
@@ -96,8 +98,8 @@ export default function AdminShell({
 
   const newItems = [
     canView(role, "leads") ? { href: "/admin/leads?new=1", label: "Lead" } : null,
-    canView(role, "outreach") ? { href: "/admin/outreach", label: "Cold lead" } : null,
-    canManageProjects(role) ? { href: "/admin/projects", label: "Project" } : null,
+    canView(role, "outreach") ? { href: "/admin/outreach?new=1", label: "Cold lead" } : null,
+    canManageProjects(role) ? { href: "/admin/projects?new=1", label: "Project" } : null,
     canView(role, "leads") ? { href: "/admin/mail", label: "Mail template" } : null,
   ].filter((item): item is { href: string; label: string } => item !== null);
 
@@ -417,7 +419,7 @@ export default function AdminShell({
           </div>
         </header>
 
-        <main className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">{children}</main>
+        <main className="relative min-h-0 flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">{children}</main>
       </div>
     </div>
   );

@@ -13,8 +13,10 @@ import type {
   PublicTeamMember,
   TreasurySettings,
 } from "@/lib/cms-types";
-import { cleanCompany, companyNames, dueToTeam, incomeByMonth, memberDueBdt, projectBooks, taka, toBdt, totalsByMonth, treasuryPicture } from "@/lib/finance";
+import { cleanCompany, companyNames, dueToTeam, memberDueBdt, projectBooks, taka, toBdt, monthLabel, monthsBack, monthsBetween, monthSeries, todayInDhaka, treasuryPicture } from "@/lib/finance";
 import BarList from "@/components/admin/BarList";
+import ColumnChart from "@/components/admin/ColumnChart";
+import ExportCsv from "@/components/admin/ExportCsv";
 
 const currencies: MoneyCurrency[] = ["BDT", "USD", "EUR"];
 const methods = ["Bank", "Wise", "Payoneer", "bKash", "Cash", "Other"];
@@ -30,6 +32,7 @@ export default function TreasuryDesk({
   initialInvestments,
   initialPayouts,
   initialSettings,
+  today,
 }: {
   initialProjects: CmsProject[];
   initialTeam: PublicTeamMember[];
@@ -37,6 +40,7 @@ export default function TreasuryDesk({
   initialInvestments: CmsInvestment[];
   initialPayouts: CmsPayout[];
   initialSettings: TreasurySettings;
+  today: string;
 }) {
   const router = useRouter();
   const [tab, setTab] = useState<Tab>("Snapshot");
@@ -51,10 +55,33 @@ export default function TreasuryDesk({
   const [projectId, setProjectId] = useState(initialProjects[0]?.id ?? "");
   const [addedCompanies, setAddedCompanies] = useState<string[]>([]);
 
+  const thisMonth = today.slice(0, 7);
+  const [month, setMonth] = useState(thisMonth);
   const picture = useMemo(
-    () => treasuryPicture({ projects, payouts, investments, overhead, treasury: settings }),
-    [projects, payouts, investments, overhead, settings],
+    () => treasuryPicture({ projects, payouts, investments, overhead, treasury: settings }, month),
+    [projects, payouts, investments, overhead, settings, month],
   );
+  const months = useMemo(() => {
+    const dates = [
+      ...projects.flatMap((project) => (project.receipts ?? []).map((item) => item.date)),
+      ...payouts.map((item) => item.date),
+      ...overhead.map((item) => item.date),
+      ...investments.map((item) => item.date),
+    ].filter((date) => /^\d{4}-\d{2}/.test(date));
+    const first = dates.length ? dates.reduce((a, b) => (a < b ? a : b)).slice(0, 7) : thisMonth;
+    return monthsBetween(first < thisMonth ? first : thisMonth, thisMonth).reverse();
+  }, [projects, payouts, overhead, investments, thisMonth]);
+  const collected = useMemo(
+    () =>
+      projects.flatMap((project) =>
+        (project.receipts ?? []).map((item) => ({
+          date: item.date,
+          value: toBdt(item.amount, item.currency, settings),
+        })),
+      ),
+    [projects, settings],
+  );
+  const monthText = month === thisMonth ? "this month" : `in ${monthLabel(month)}`;
   const companies = useMemo(
     () => companyNames([...projects.map((project) => ({ company: project.company })), ...addedCompanies.map((company) => ({ company }))]),
     [projects, addedCompanies],
@@ -118,44 +145,89 @@ export default function TreasuryDesk({
             type="button"
             onClick={() => setTab(item)}
             className={`shrink-0 rounded-full px-4 py-2 text-sm font-semibold ${
-              tab === item ? "bg-emerald-500 text-white" : "bg-white text-slate-700 ring-1 ring-slate-200"
+              tab === item ? "bg-ink text-white" : "bg-white text-slate-700 ring-1 ring-slate-200"
             }`}
           >
             {item}
           </button>
         ))}
       </div>
-      {error ? <p className="text-sm text-rose-600">{error}</p> : null}
+      {error ? <p className="text-sm text-red-700">{error}</p> : null}
 
       {tab === "Snapshot" ? (
         <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="flex items-center gap-2.5 text-[0.95rem] font-medium text-ink">
+              Month
+              <select
+                value={month}
+                onChange={(event) => setMonth(event.target.value)}
+                className="h-11 rounded-xl border border-slate-300 bg-white px-3.5 text-ink outline-none focus:border-brand focus:ring-4 focus:ring-emerald-100"
+              >
+                {months.map((item) => (
+                  <option key={item} value={item}>
+                    {monthLabel(item)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {months.includes(monthsBack(month, 1)) ? (
+              <p className="text-[0.95rem] text-slate-600">
+                {monthLabel(monthsBack(month, 1))}:{" "}
+                {taka(
+                  collected
+                    .filter((item) => item.date.startsWith(monthsBack(month, 1)))
+                    .reduce((sum, item) => sum + item.value, 0),
+                )}{" "}
+                collected
+              </p>
+            ) : null}
+            <span className="ml-auto">
+              <ExportCsv
+                name={`treasury-${month}.csv`}
+                rows={[
+                  ["Treasury", monthLabel(month)],
+                  ["Collected (BDT)", Math.round(picture.gross)],
+                  ["Tax set aside (BDT)", Math.round(picture.tax)],
+                  ["Marketing set aside (BDT)", Math.round(picture.marketing)],
+                  ["Founder set aside (BDT)", Math.round(picture.founder)],
+                  ["Internal reserve (BDT)", Math.round(picture.reserve)],
+                  ["Monthly overhead (BDT)", Math.round(picture.overhead)],
+                  ["Direct costs (BDT)", Math.round(picture.direct)],
+                  ["Payouts (BDT)", Math.round(picture.payouts)],
+                  ["Net retained (BDT)", Math.round(picture.net)],
+                ]}
+              />
+            </span>
+          </div>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            <Card label="Collected this month" value={taka(picture.gross)} hint="Receipts dated this month, Dhaka time" />
-            <Card label="Active retainers" value={taka(picture.mrr)} hint={`${picture.retainers} retainers, monthly value`} />
+            <Card label={`Collected ${monthText}`} value={taka(picture.gross)} hint="Receipts by their date" />
+            <Card label="Active retainers" value={taka(picture.mrr)} hint={`${picture.retainers} running now, value each month`} />
             <Card label="Monthly overhead" value={taka(picture.overhead)} hint="Active recurring costs" />
             <Card label="Net retained" value={taka(picture.net)} hint="Collected, after reserves, costs, and payouts" />
             <Card label="Due payment" value={taka(due.left)} hint="Still owed to the team, across every project" />
           </div>
+          <ColumnChart title="Collected by month" hint="In taka, up to the last 12 months" points={monthSeries(collected, thisMonth)} unit="taka" />
           <div className="grid gap-4 lg:grid-cols-2">
             <BarList
-              title="Where this month of collections goes"
+              title="Where the collected money goes"
               hint="Reserves are a percent of what you collected. Costs and payouts are what you logged."
               rows={[
-                { label: "Tax set aside", value: picture.tax, display: taka(picture.tax), bar: "bg-slate-400" },
-                { label: "Marketing set aside", value: picture.marketing, display: taka(picture.marketing), bar: "bg-sky-500" },
-                { label: "Founder set aside", value: picture.founder, display: taka(picture.founder), bar: "bg-amber-400" },
-                { label: "Internal reserve", value: picture.reserve, display: taka(picture.reserve), bar: "bg-emerald-700" },
-                { label: "Overhead", value: picture.overhead, display: taka(picture.overhead), bar: "bg-slate-500" },
-                { label: "Direct costs", value: picture.direct, display: taka(picture.direct), bar: "bg-rose-400" },
-                { label: "Payouts", value: picture.payouts, display: taka(picture.payouts), bar: "bg-cyan-600" },
-                { label: "Net retained", value: Math.max(0, picture.net), display: taka(picture.net), bar: "bg-emerald-500" },
+                { label: "Tax set aside", value: picture.tax, display: taka(picture.tax), bar: "bg-brand" },
+                { label: "Marketing set aside", value: picture.marketing, display: taka(picture.marketing), bar: "bg-brand" },
+                { label: "Founder set aside", value: picture.founder, display: taka(picture.founder), bar: "bg-brand" },
+                { label: "Internal reserve", value: picture.reserve, display: taka(picture.reserve), bar: "bg-brand" },
+                { label: "Overhead", value: picture.overhead, display: taka(picture.overhead), bar: "bg-brand" },
+                { label: "Direct costs", value: picture.direct, display: taka(picture.direct), bar: "bg-brand" },
+                { label: "Payouts", value: picture.payouts, display: taka(picture.payouts), bar: "bg-brand" },
+                { label: "Net retained", value: Math.max(0, picture.net), display: taka(picture.net), bar: "bg-brand" },
               ]}
             />
             <section className="rounded-3xl bg-white p-6 ring-1 ring-slate-200/80">
-              <h2 className="font-display text-lg font-semibold text-slate-950">If this month repeats</h2>
+              <h2 className="font-display text-lg font-semibold text-slate-950">If {month === thisMonth ? "this month" : monthLabel(month)} repeats</h2>
               <p className="mt-1 text-sm text-slate-500">
                 Not a forecast. The same collection, the same monthly overhead, and the same reserves, for three months.
-                One-time costs and payouts from this month are not copied forward.
+                One-time costs and payouts from that month are not copied forward.
               </p>
               <ul className="mt-4 space-y-3 text-sm">
                 {[1, 2, 3].map((month) => {
@@ -174,7 +246,7 @@ export default function TreasuryDesk({
                   : "Add a project as a retainer to see monthly recurring revenue."}
               </p>
               {provisionTotal > 100 ? (
-                <p className="mt-3 text-sm text-rose-600">The reserve percents add up to more than 100. Net retained will stay negative until you lower them in Rules.</p>
+                <p className="mt-3 text-sm text-red-700">The reserve percents add up to more than 100. Net retained will stay negative until you lower them in Rules.</p>
               ) : null}
             </section>
           </div>
@@ -253,9 +325,9 @@ function ProjectCompany({
 function Card({ label, value, hint }: { label: string; value: string; hint: string }) {
   return (
     <div className="rounded-2xl bg-white px-5 py-4 ring-1 ring-slate-200/80">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">{label}</p>
+      <p className="text-sm text-slate-600">{label}</p>
       <p className="mt-2 font-display text-2xl font-bold text-slate-950">{value}</p>
-      <p className="mt-1 text-xs text-slate-500">{hint}</p>
+      <p className="mt-1 text-sm text-slate-600">{hint}</p>
     </div>
   );
 }
@@ -306,7 +378,7 @@ function ProjectBooks({
                     <button type="button" onClick={() => onSelect(item.id)} className="text-left font-medium text-emerald-800">
                       {item.title}
                     </button>
-                    <p className="text-xs text-slate-500">{item.company || item.status}</p>
+                    <p className="text-sm text-slate-600">{item.company || item.status}</p>
                   </td>
                   <td className="px-4 py-3">{item.billing === "retainer" ? "Retainer" : "One time"}</td>
                   <td className="px-4 py-3">{taka(row.contract)}</td>
@@ -376,7 +448,7 @@ function ProjectBooks({
         <p className="text-sm text-slate-500 sm:col-span-2">
           Collected {taka(books.collected)} · still a contract of {taka(books.contract)} · margin {books.collected > 0 ? `${Math.round(books.margin * 100)}%` : "starts once money arrives"}
         </p>
-        <button type="submit" disabled={busy} className="w-fit rounded-full bg-emerald-500 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">
+        <button type="submit" disabled={busy} className="w-fit inline-flex h-11 items-center rounded-full bg-ink px-5 text-[0.95rem] font-medium text-white hover:bg-slate-800 disabled:opacity-60">
           Save project books
         </button>
       </form>
@@ -431,8 +503,7 @@ function Collections({
     )
     .filter((row) => !company || row.company.toLowerCase() === company.toLowerCase())
     .sort((a, b) => b.date.localeCompare(a.date) || a.title.localeCompare(b.title));
-  const months = incomeByMonth(projects, settings, company);
-  const total = months.reduce((sum, row) => sum + row.value, 0);
+  const total = rows.reduce((sum, row) => sum + toBdt(row.amount, row.currency, settings), 0);
   return (
     <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
       <form
@@ -461,13 +532,13 @@ function Collections({
         <Select name="currency" label="Currency" options={currencies.map((item) => ({ value: item, label: item }))} />
         <Text name="amount" label="Amount" type="number" />
         <Text name="note" label="Note" />
-        <button type="submit" disabled={busy} className="rounded-full bg-emerald-500 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">Add collection</button>
+        <button type="submit" disabled={busy} className="inline-flex h-11 items-center rounded-full bg-ink px-5 text-[0.95rem] font-medium text-white hover:bg-slate-800 disabled:opacity-60">Add collection</button>
       </form>
       <div className="space-y-4">
         <section className="rounded-3xl bg-white p-5 ring-1 ring-slate-200/80">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">Total income</p>
+              <p className="text-sm text-slate-600">Total income</p>
               <p className="mt-1 font-display text-3xl font-bold text-slate-950">{taka(total)}</p>
               <p className="mt-1 text-sm text-slate-500">{company || "All companies"}</p>
             </div>
@@ -485,18 +556,21 @@ function Collections({
               </select>
             </label>
           </div>
-          <h3 className="mt-5 text-sm font-semibold text-slate-900">Month-wise income</h3>
-          <ul className="mt-2 divide-y divide-slate-100">
-            {months.length === 0 ? (
-              <li className="py-3 text-sm text-slate-500">No collections for this view yet.</li>
-            ) : months.map((row) => (
-              <li key={row.month} className="flex items-center justify-between py-2 text-sm">
-                <span className="text-slate-600">{row.label}</span>
-                <span className="font-semibold text-slate-950">{taka(row.value)}</span>
-              </li>
-            ))}
-          </ul>
         </section>
+        <ColumnChart
+          title="Collected by month"
+          points={monthSeries(rows.map((row) => ({ date: row.date, value: toBdt(row.amount, row.currency, settings) })), todayInDhaka().slice(0, 7))}
+          unit="taka"
+          action={
+            <ExportCsv
+              name="collections.csv"
+              rows={[
+                ["Date", "Project", "Company", "Method", "Amount", "Currency", "In taka", "Note"],
+                ...rows.map((row) => [row.date, row.title, row.company, row.method ?? "", row.amount, row.currency ?? "USD", Math.round(toBdt(row.amount, row.currency, settings)), row.note]),
+              ]}
+            />
+          }
+        />
         <div className="overflow-x-auto rounded-3xl bg-white ring-1 ring-slate-200/80">
           <table className="w-full min-w-[640px] text-sm">
             <thead className="text-left text-slate-500">
@@ -514,13 +588,13 @@ function Collections({
                   <td className="px-4 py-3">{row.date}</td>
                   <td className="px-4 py-3">
                     {row.title}
-                    <p className="text-xs text-slate-500">{row.company || "No company"}</p>
+                    <p className="text-sm text-slate-600">{row.company || "No company"}</p>
                   </td>
                   <td className="px-4 py-3">{row.method || "—"}</td>
                   <td className="px-4 py-3">{row.amount} {row.currency ?? "USD"}</td>
                   <td className="px-4 py-3">{taka(toBdt(row.amount, row.currency, settings))}</td>
                   <td className="px-4 py-3">
-                    <button type="button" disabled={busy} onClick={() => void onSave({ kind: "receipt", action: "delete", projectId: row.projectId, id: row.id })} className="text-rose-600">Remove</button>
+                    <Remove busy={busy} onRemove={() => onSave({ kind: "receipt", action: "delete", projectId: row.projectId, id: row.id })} />
                   </td>
                 </tr>
               ))}
@@ -568,7 +642,6 @@ function Payouts({
     .filter((row) => !personId || row.memberId === personId)
     .sort((a, b) => b.date.localeCompare(a.date) || a.person.localeCompare(b.person));
   const total = rows.reduce((sum, row) => sum + row.taka, 0);
-  const months = totalsByMonth(rows.map((row) => ({ date: row.date, value: row.taka })));
   return (
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -597,7 +670,7 @@ function Payouts({
                   ))}
                 </ul>
               ) : (
-                <p className="mt-2 text-sm text-slate-400">No project share yet.</p>
+                <p className="mt-2 text-sm text-slate-500">No project share yet.</p>
               )}
               <form
                 className="mt-2 flex items-center gap-2 text-sm"
@@ -643,12 +716,12 @@ function Payouts({
         <Select name="currency" label="Currency" options={currencies.map((item) => ({ value: item, label: item }))} />
         <Text name="amount" label="Amount" type="number" />
         <Text name="note" label="Note" />
-        <button type="submit" disabled={busy} className="w-fit rounded-full bg-emerald-500 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">Add payout</button>
+        <button type="submit" disabled={busy} className="w-fit inline-flex h-11 items-center rounded-full bg-ink px-5 text-[0.95rem] font-medium text-white hover:bg-slate-800 disabled:opacity-60">Add payout</button>
       </form>
       <section className="rounded-3xl bg-white p-5 ring-1 ring-slate-200/80">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">Total payouts</p>
+            <p className="text-sm text-slate-600">Total payouts</p>
             <p className="mt-1 font-display text-3xl font-bold text-slate-950">{taka(total)}</p>
             <p className="mt-1 text-sm text-slate-500">{personId ? team.find((item) => item.id === personId)?.name : "All people"}</p>
           </div>
@@ -662,18 +735,13 @@ function Payouts({
             </select>
           </label>
         </div>
-        <h3 className="mt-5 text-sm font-semibold text-slate-900">Month-wise payouts</h3>
-        <ul className="mt-2 divide-y divide-slate-100">
-          {months.length === 0 ? (
-            <li className="py-3 text-sm text-slate-500">No payouts for this view yet.</li>
-          ) : months.map((row) => (
-            <li key={row.month} className="flex items-center justify-between py-2 text-sm">
-              <span className="text-slate-600">{row.label}</span>
-              <span className="font-semibold text-slate-950">{taka(row.value)}</span>
-            </li>
-          ))}
-        </ul>
       </section>
+      <ColumnChart
+        title="Paid out by month"
+        points={monthSeries(rows.map((row) => ({ date: row.date, value: row.taka })), todayInDhaka().slice(0, 7))}
+        unit="taka"
+        action={<ExportCsv name="payouts.csv" rows={[["Date", "Person", "Project", "Method", "Amount", "Currency", "In taka", "Note"], ...rows.map((row) => [row.date, row.person, row.project, row.method ?? "", row.amount, row.currency ?? "USD", Math.round(row.taka), row.note])]} />}
+      />
       <div className="overflow-x-auto rounded-3xl bg-white ring-1 ring-slate-200/80">
         <table className="w-full min-w-[760px] text-sm">
           <thead className="text-left text-slate-500">
@@ -732,8 +800,8 @@ function Payouts({
                         <Text name="amount" label="Amount" type="number" defaultValue={String(row.amount)} />
                         <Text name="note" label="Note" defaultValue={row.note} />
                         <div className="flex items-center gap-4">
-                          <button type="submit" disabled={busy} className="rounded-full bg-emerald-500 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">Save</button>
-                          <button type="button" disabled={busy} onClick={() => void onSave({ kind: "payout", action: "delete", id: row.id })} className="text-sm font-semibold text-rose-600">Remove</button>
+                          <button type="submit" disabled={busy} className="inline-flex h-11 items-center rounded-full bg-ink px-5 text-[0.95rem] font-medium text-white hover:bg-slate-800 disabled:opacity-60">Save</button>
+                          <Remove busy={busy} onRemove={() => onSave({ kind: "payout", action: "delete", id: row.id })} />
                         </div>
                       </form>
                     </td>
@@ -804,7 +872,6 @@ function Costs({
     .filter((row) => !projectFilter || (projectFilter === "shared" ? !row.projectId : row.projectId === projectFilter))
     .sort((a, b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name));
   const total = rows.reduce((sum, row) => sum + row.taka, 0);
-  const months = totalsByMonth(rows.map((row) => ({ date: row.date, value: row.taka })));
   return (
     <div className="space-y-4">
       <p className="text-sm text-slate-500">Active monthly overhead is {taka(monthly)}. A one-time cost counts in the month of its date.</p>
@@ -839,12 +906,12 @@ function Costs({
         <Text name="date" label="Date" type="date" />
         <Select name="projectId" label="Project" options={[{ value: "", label: "Shared" }, ...projects.map((project) => ({ value: project.id, label: project.title }))]} />
         <Text name="note" label="Note" />
-        <button type="submit" disabled={busy} className="w-fit rounded-full bg-emerald-500 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">Add cost</button>
+        <button type="submit" disabled={busy} className="w-fit inline-flex h-11 items-center rounded-full bg-ink px-5 text-[0.95rem] font-medium text-white hover:bg-slate-800 disabled:opacity-60">Add cost</button>
       </form>
       <section className="rounded-3xl bg-white p-5 ring-1 ring-slate-200/80">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">Total costs</p>
+            <p className="text-sm text-slate-600">Total costs</p>
             <p className="mt-1 font-display text-3xl font-bold text-slate-950">{taka(total)}</p>
             <p className="mt-1 text-sm text-slate-500">Each logged cost once, in taka. A monthly cost is its rate.</p>
           </div>
@@ -859,18 +926,13 @@ function Costs({
             </select>
           </label>
         </div>
-        <h3 className="mt-5 text-sm font-semibold text-slate-900">Month-wise costs</h3>
-        <ul className="mt-2 divide-y divide-slate-100">
-          {months.length === 0 ? (
-            <li className="py-3 text-sm text-slate-500">No costs for this view yet.</li>
-          ) : months.map((row) => (
-            <li key={row.month} className="flex items-center justify-between py-2 text-sm">
-              <span className="text-slate-600">{row.label}</span>
-              <span className="font-semibold text-slate-950">{taka(row.value)}</span>
-            </li>
-          ))}
-        </ul>
       </section>
+      <ColumnChart
+        title="Costs by month"
+        points={monthSeries(rows.map((row) => ({ date: row.date, value: row.taka })), todayInDhaka().slice(0, 7))}
+        unit="taka"
+        action={<ExportCsv name="costs.csv" rows={[["Date", "Name", "Detail", "Project", "Amount", "In taka"], ...rows.map((row) => [row.date, row.name, row.detail, row.project, row.amountLabel, Math.round(row.taka)])]} />}
+      />
       <div className="overflow-x-auto rounded-3xl bg-white ring-1 ring-slate-200/80">
         <table className="w-full min-w-[760px] text-sm">
           <thead className="text-left text-slate-500">
@@ -934,8 +996,8 @@ function Costs({
                           <Select name="active" label="Active" options={[{ value: "yes", label: "Yes" }, { value: "no", label: "Paused" }]} defaultValue={row.item.active ? "yes" : "no"} />
                           <Text name="note" label="Note" defaultValue={row.item.note} />
                           <div className="flex items-center gap-4">
-                            <button type="submit" disabled={busy} className="rounded-full bg-emerald-500 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">Save</button>
-                            <button type="button" disabled={busy} onClick={() => void onSave({ kind: "overhead", action: "delete", id: row.item.id })} className="text-sm font-semibold text-rose-600">Remove</button>
+                            <button type="submit" disabled={busy} className="inline-flex h-11 items-center rounded-full bg-ink px-5 text-[0.95rem] font-medium text-white hover:bg-slate-800 disabled:opacity-60">Save</button>
+                            <Remove busy={busy} onRemove={() => onSave({ kind: "overhead", action: "delete", id: row.item.id })} />
                           </div>
                         </form>
                       ) : (
@@ -961,8 +1023,8 @@ function Costs({
                           <Text name="date" label="Date" type="date" defaultValue={row.item.date} />
                           <Text name="note" label="Note" defaultValue={row.item.note} />
                           <div className="flex items-center gap-4">
-                            <button type="submit" disabled={busy} className="rounded-full bg-emerald-500 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">Save</button>
-                            <button type="button" disabled={busy} onClick={() => void onSave({ kind: "investment", action: "delete", id: row.item.id })} className="text-sm font-semibold text-rose-600">Remove</button>
+                            <button type="submit" disabled={busy} className="inline-flex h-11 items-center rounded-full bg-ink px-5 text-[0.95rem] font-medium text-white hover:bg-slate-800 disabled:opacity-60">Save</button>
+                            <Remove busy={busy} onRemove={() => onSave({ kind: "investment", action: "delete", id: row.item.id })} />
                           </div>
                         </form>
                       )}
@@ -1020,7 +1082,7 @@ function Rules({
       <Text name="marketingPercent" label="Marketing %" type="number" defaultValue={String(settings.marketingPercent)} />
       <Text name="founderPercent" label="Founder %" type="number" defaultValue={String(settings.founderPercent)} />
       <Text name="reservePercent" label="Internal reserve %" type="number" defaultValue={String(settings.reservePercent)} />
-      <button type="submit" disabled={busy} className="w-fit rounded-full bg-emerald-500 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">Save rules</button>
+      <button type="submit" disabled={busy} className="w-fit inline-flex h-11 items-center rounded-full bg-ink px-5 text-[0.95rem] font-medium text-white hover:bg-slate-800 disabled:opacity-60">Save rules</button>
     </form>
   );
 }
@@ -1044,5 +1106,27 @@ function Select({ name, label, options, defaultValue }: { name: string; label: s
         ))}
       </select>
     </label>
+  );
+}
+
+/** Asks once more before removing. Removed rows can be put back from Recently deleted. */
+function Remove({ busy, onRemove }: { busy: boolean; onRemove: () => Promise<boolean> }) {
+  const [asking, setAsking] = useState(false);
+  if (!asking) {
+    return (
+      <button type="button" disabled={busy} onClick={() => setAsking(true)} className="min-h-9 font-semibold text-red-700">
+        Remove
+      </button>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-3 whitespace-nowrap">
+      <button type="button" disabled={busy} onClick={() => void onRemove()} className="min-h-9 font-semibold text-red-700 underline underline-offset-2">
+        Yes, remove
+      </button>
+      <button type="button" onClick={() => setAsking(false)} className="min-h-9 font-semibold text-slate-700">
+        Keep
+      </button>
+    </span>
   );
 }

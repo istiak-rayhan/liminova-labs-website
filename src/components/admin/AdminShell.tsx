@@ -270,7 +270,7 @@ export default function AdminShell({
   );
 
   return (
-    <div ref={chromeRef} className="flex h-dvh overflow-hidden bg-[#f4f6f3] text-slate-800">
+    <div ref={chromeRef} data-dashboard className="flex h-dvh overflow-hidden bg-[#f4f6f3] text-slate-800">
       <aside className="hidden w-64 shrink-0 border-r border-slate-200 lg:block">{sidebar}</aside>
 
       {drawer ? (

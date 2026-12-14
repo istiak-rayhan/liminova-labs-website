@@ -25,7 +25,29 @@
 
 :root {
   /* Side gap of the page: small on phones, about 6% on wide screens. */
-  --gutter: max(1.25rem, calc((100vw - min(100vw - clamp(2.5rem, 12.5vw, 15rem), 105rem)) / 2));
+  --gutter: max(1.25rem, calc((100vw - min(100vw - clamp(2.5rem, 12.5vw, 240px), 1680px)) / 2));
+}
+
+/*
+ * Desktop runs at 85% scale: every rem-based size (type, spacing, buttons,
+ * cards) shrinks together, like viewing the page at 85% browser zoom. Phones
+ * keep full size, and so does the dashboard, whose text is already compact.
+ * The page container is set in px so the content keeps its width.
+ */
+@media (min-width: 64rem) {
+  html {
+    font-size: 85%;
+  }
+  html:has([data-dashboard]) {
+    font-size: 100%;
+  }
+  /* Keep the smallest text at 12px or more after scaling. */
+  html:not(:has([data-dashboard])) .text-xs {
+    font-size: 0.8825rem;
+  }
+  html:not(:has([data-dashboard])) .text-sm {
+    font-size: 0.9375rem;
+  }
 }
 
 body {
@@ -43,7 +65,7 @@ body {
 
 /* ---------- layout ---------- */
 .shell {
-  width: min(100% - clamp(2.5rem, 12.5vw, 15rem), 105rem);
+  width: min(100% - clamp(2.5rem, 12.5vw, 240px), 1680px);
   margin-inline: auto;
 }
 
@@ -106,7 +128,7 @@ section[id] {
 
 .display-giant {
   /* Sized so "Let's build." spans the page container at every width. */
-  font-size: calc(min(100vw - clamp(2.5rem, 12.5vw, 15rem), 105rem) / 4.62);
+  font-size: calc(min(100vw - clamp(2.5rem, 12.5vw, 240px), 1680px) / 4.62);
   line-height: 0.9;
   letter-spacing: -0.04em;
   white-space: nowrap;

@@ -92,7 +92,7 @@ export function Chip({
 }) {
   return (
     <span
-      className={`inline-flex items-center rounded-full border border-line bg-white px-3.5 py-1.5 text-sm font-medium text-body ${className}`.trim()}
+      className={`inline-flex items-center rounded-full border border-line bg-white px-3.5 py-1.5 text-[0.9375rem] font-medium text-body ${className}`.trim()}
     >
       {children}
     </span>

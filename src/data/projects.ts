@@ -92,31 +92,43 @@ export const projects: Project[] = [
   {
     slug: "primexn",
     title: "PrimexN",
-    clientLine: "France-based business — warehouse inventory operations",
+    clientLine: "TORC Digital",
     category: "SaaS / Inventory",
     industry: "SaaS",
     year: "2025",
     featured: false,
+    proofLine: "Stock, invoices, customers and margins for a French food wholesaler, in one workspace.",
     summary:
-      "Warehouse inventory management software for receiving, issuing, products, suppliers, documents, and stock movements — built for French operations.",
+      "Operations software for a food wholesaler in France: stock, invoices, customers, suppliers and margin reports in one place.",
     challenge:
-      "Operators needed a single workspace for stock availability, receive/issue actions, invoices, wastage, and supplier/customer records without juggling spreadsheets.",
+      "PRIMEX N supplies restaurants with food, drinks and packaging. Stock, prices, invoices and customer balances lived in spreadsheets and separate tools, so nobody could see at a glance what was in stock, what was still owed or which products made money.",
     approach:
-      "We shipped an operations dashboard with overview KPIs, quick actions, product/customer/supplier modules, stock movements, and expense tracking — structured for day-to-day warehouse workflows.",
+      "We built one operations workspace. Staff receive and issue stock, raise invoices, credit notes, quotations and delivery notes, and record payments and wastage. Every product carries its purchase price, selling price and VAT, so the reports show revenue, costs and margins by product, customer and category, ready to export as CSV or PDF.",
     outcome:
-      "A production inventory SaaS live at primexn.fr, giving the business a dedicated operations workspace instead of ad-hoc tooling.",
-    before:
-      "Spreadsheets and ad-hoc tools for stock, receive/issue, and supplier records.",
-    after:
-      "A live ops SaaS at primexn.fr — inventory, documents, and movements in one workspace.",
+      "PRIMEX N runs its daily operations on primexn.fr, in English or French: its product catalogue, customer accounts and every invoice now sit in one place.",
     role: "Product engineering and operations UI",
     metrics: [
-      { value: "Live FR", label: "primexn.fr in production" },
-      { value: "Receive → issue", label: "Stock workflows shipped" },
-      { value: "1 workspace", label: "Products, suppliers, docs" },
+      { value: "69", label: "Products in the catalogue" },
+      { value: "4", label: "Document types: invoice, credit note, quotation, delivery note" },
+      { value: "2", label: "Languages: English, French" },
+      { value: "CSV · PDF", label: "Every report exports" },
     ],
     tech: ["Next.js", "TypeScript", "Dashboard UX", "Inventory workflows"],
-    images: ["/projects/primexn.png"],
+    images: [
+      "/projects/primexn/overview.webp",
+      "/projects/primexn/reports.webp",
+      "/projects/primexn/customers.webp",
+      "/projects/primexn/documents.webp",
+      "/projects/primexn/products.webp",
+    ],
+    imageInfo: {
+      "/projects/primexn/overview.webp": { caption: "Stock in and out, and the day’s actions, from the first screen" },
+      "/projects/primexn/reports.webp": { caption: "Revenue, costs, VAT and margins for any period" },
+      "/projects/primexn/customers.webp": { caption: "Each customer’s sales, margin and open balance" },
+      "/projects/primexn/documents.webp": { caption: "Invoices show what is still due, with payment collection one click away" },
+      "/projects/primexn/products.webp": { caption: "Every product with its prices, VAT and stock" },
+    },
+    tint: "ice",
     liveUrl: "https://primexn.fr/",
   },
   {

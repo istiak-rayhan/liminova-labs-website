@@ -107,21 +107,26 @@ function enrichFromSeed(store: CmsStore): CmsStore {
   };
 }
 
+/** Images that mark a project as not yet moved to framed screens. */
+const OLD_COVERS: Record<string, string> = {
+  bfrench: "/projects/bfrench-web.png",
+  primexn: "/projects/primexn.png",
+};
+
 /**
- * One-time upgrade: B-FRENCH entries from before device frames existed take the
+ * One-time upgrade: entries from before device frames existed take the
  * rewritten case study and new screens. Anything saved since then is left alone.
  */
-function refreshBfrench(store: CmsStore): CmsStore {
-  const seed = createSeedStore().projects.find((project) => project.slug === "bfrench");
-  if (!seed) return store;
+function refreshCaseStudies(store: CmsStore): CmsStore {
+  const seeds = new Map(createSeedStore().projects.map((project) => [project.slug, project]));
   return {
     ...store,
     projects: store.projects.map((project) => {
-      const old =
-        project.slug === "bfrench" &&
-        !project.imageInfo &&
-        project.images.includes("/projects/bfrench-web.png");
-      if (!old) return project;
+      const seed = seeds.get(project.slug);
+      const oldCover = OLD_COVERS[project.slug];
+      if (!seed || !oldCover || project.imageInfo || !project.images.includes(oldCover)) {
+        return project;
+      }
       return {
         ...project,
         clientLine: seed.clientLine,
@@ -147,7 +152,7 @@ function refreshBfrench(store: CmsStore): CmsStore {
 function prepare(raw: CmsStore | null): CmsStore {
   if (!raw) return createSeedStore();
   if (raw.version !== 1 || !Array.isArray(raw.projects)) throw new Error("Unknown data version");
-  return refreshBfrench(enrichFromSeed(normalizeStore(raw)));
+  return refreshCaseStudies(enrichFromSeed(normalizeStore(raw)));
 }
 
 async function loadStore(): Promise<CmsStore> {

@@ -36,17 +36,17 @@ export function BrowserShot({ src, alt, sizes, eager, className = "" }: ShotProp
         <span className="h-2 w-2 rounded-full bg-white/30" />
         <span className="h-2 w-2 rounded-full bg-white/30" />
       </div>
-      <div className="relative aspect-[16/10] bg-white">
-        <Image
-          src={src}
-          alt={alt}
-          fill
-          draggable={false}
-          loading={eager ? "eager" : "lazy"}
-          className="object-cover object-left-top"
-          sizes={sizes}
-        />
-      </div>
+      {/* The frame takes the screen's own shape, so wide screens are not cut. */}
+      <Image
+        src={src}
+        alt={alt}
+        width={1600}
+        height={1000}
+        draggable={false}
+        loading={eager ? "eager" : "lazy"}
+        className="block h-auto w-full bg-white"
+        sizes={sizes}
+      />
     </div>
   );
 }

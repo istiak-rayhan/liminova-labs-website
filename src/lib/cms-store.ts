@@ -111,6 +111,7 @@ function enrichFromSeed(store: CmsStore): CmsStore {
 const OLD_COVERS: Record<string, string> = {
   bfrench: "/projects/bfrench-web.png",
   primexn: "/projects/primexn.png",
+  prepcivic: "/projects/prepcivic1.png",
 };
 
 /**
@@ -130,6 +131,7 @@ function refreshCaseStudies(store: CmsStore): CmsStore {
       return {
         ...project,
         clientLine: seed.clientLine,
+        year: seed.year,
         proofLine: seed.proofLine,
         summary: seed.summary,
         challenge: seed.challenge,

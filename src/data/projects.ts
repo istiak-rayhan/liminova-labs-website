@@ -134,31 +134,41 @@ export const projects: Project[] = [
   {
     slug: "prepcivic",
     title: "Prep-Civique",
-    clientLine: "Torc Digital — French civic / naturalization exam prep",
+    clientLine: "TORC Digital",
     category: "EdTech / Mobile",
     industry: "EdTech",
-    year: "2024",
+    year: "2026",
     featured: false,
+    proofLine: "Practice and timed mock exams for the French citizenship test, live on Google Play.",
     summary:
-      "French civic exam preparation app with practice themes, timed mock exams, multilingual support, and progress stats — live on Google Play.",
+      "An Android app that prepares candidates for the French naturalisation exam, with six practice themes, timed mock exams and progress by category.",
     challenge:
-      "Torc Digital needed a mobile product for naturalization exam prep: themed practice, mock tests, statistics, and language support for candidates who are not yet fluent in French UI alone.",
+      "Candidates for French citizenship must pass an exam on the Republic, its history, values and institutions. Many are still learning French, so practising only in French slows them down. TORC Digital wanted an app that lets them practise in a language they understand, then rehearse under real exam conditions.",
     approach:
-      "We built Prep-Civique around practice modules (Republic, history, values, institutions, society), timed 40-question mocks, candidate stats, and referral/premium paths — then shipped to Play Store under Torc Digital.",
+      "We built the app around six themes: the Republic, history, values, situations, society and institutions. While practising, candidates can read each question in English, Arabic, Bengali, Pashto or Urdu. The mock exam runs in French only, with 40 questions in 45 minutes, as on the day. Statistics show the average score and how much of each category has been covered.",
     outcome:
-      "A live Play Store app (com.torcdigital.prepcivique) candidates can install for structured civic exam preparation.",
-    before:
-      "No dedicated mobile product for themed practice and timed civic mocks.",
-    after:
-      "Live on Google Play — practice themes, 40-question mocks, and progress stats.",
+      "Prep-Civique has been live on Google Play since August 2026, published by TORC Digital, with premium plans and a refer-a-friend reward built in.",
     role: "Mobile product engineering",
     metrics: [
-      { value: "Play Store", label: "Live consumer app" },
-      { value: "40 Q", label: "Timed mock exams" },
-      { value: "Multi-lang", label: "Built for diverse candidates" },
+      { value: "6", label: "Practice themes" },
+      { value: "45 min", label: "Mock exam of 40 questions, as on the day" },
+      { value: "5", label: "Languages for practice questions" },
+      { value: "Google Play", label: "Live since August 2026" },
     ],
     tech: ["Flutter", "Mobile UX", "Exam engine", "Play Store"],
-    images: ["/projects/prepcivic1.png", "/projects/prepcivic2.png"],
+    images: [
+      "/projects/prepcivic/home.webp",
+      "/projects/prepcivic/practice.webp",
+      "/projects/prepcivic/mock-exam.webp",
+      "/projects/prepcivic/profile.webp",
+    ],
+    imageInfo: {
+      "/projects/prepcivic/home.webp": { caption: "Start a mock exam or pick up practice", frame: "phone" },
+      "/projects/prepcivic/practice.webp": { caption: "Six practice themes", frame: "phone" },
+      "/projects/prepcivic/mock-exam.webp": { caption: "40 questions in 45 minutes", frame: "phone" },
+      "/projects/prepcivic/profile.webp": { caption: "Progress by category", frame: "phone" },
+    },
+    tint: "sand",
     liveUrl:
       "https://play.google.com/store/apps/details?id=com.torcdigital.prepcivique&hl=en",
   },

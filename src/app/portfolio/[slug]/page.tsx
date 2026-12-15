@@ -190,13 +190,25 @@ export default async function ProjectDetails({ params }: Props) {
       {phones.length > 1 ? (
         <section className="shell mt-16 lg:mt-24">
           <div className={`overflow-hidden rounded-[2rem] px-6 pt-10 lg:px-16 lg:pt-16 ${tint.soft}`}>
-            <h2 className="title-card text-center text-ink">The same product on a phone</h2>
+            <h2 className="title-card text-center text-ink">
+              {wide.length ? "The same product on a phone" : "Inside the app"}
+            </h2>
             <ul className="no-scrollbar mt-10 flex snap-x snap-mandatory gap-6 overflow-x-auto pb-10 sm:justify-center lg:gap-14 lg:pb-16">
-              {phones.map((src) => (
-                <li key={src} className="w-52 shrink-0 snap-center lg:w-72">
-                  <PhoneShot src={src} alt={altOf(project, src)} sizes="18rem" />
-                </li>
-              ))}
+              {phones.map((src) => {
+                const caption = project.imageInfo?.[src]?.caption;
+                return (
+                  <li key={src} className="w-52 shrink-0 snap-center lg:w-72">
+                    <figure>
+                      <PhoneShot src={src} alt={altOf(project, src)} sizes="18rem" />
+                      {caption ? (
+                        <figcaption className="mt-5 text-center text-lg font-medium leading-6 text-ink">
+                          {caption}
+                        </figcaption>
+                      ) : null}
+                    </figure>
+                  </li>
+                );
+              })}
             </ul>
           </div>
         </section>
